@@ -1,0 +1,40 @@
+# Build and publish output
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+artifacts/
+TestResults/
+*.exe
+*.dll
+*.pdb
+*.msix
+*.msixbundle
+*.zip
+
+# IDE and local tooling
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.playwright-cli/
+
+# Local settings, secrets, logs, and data
+settings.json
+*.local.json
+*.local.settings.json
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+versions/
+.new-api-manager-update/
+
+# OS files
+Thumbs.db
+Desktop.ini

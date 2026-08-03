@@ -1,0 +1,53 @@
+namespace NewApiManager.Wpf.Models;
+
+internal enum UpdateCheckState
+{
+    Idle,
+    Checking,
+    Current,
+    Available,
+    Updating,
+    Failed
+}
+
+internal enum UpdatePhase
+{
+    None,
+    Checking,
+    Downloading,
+    Verifying,
+    BackingUp,
+    Stopping,
+    Installing,
+    Starting,
+    HealthChecking,
+    Succeeded,
+    UpToDate,
+    RolledBack,
+    Failed
+}
+
+internal sealed record UpdateCheck(
+    UpdateCheckState State,
+    string CurrentVersion,
+    string LatestVersion,
+    string Detail);
+
+internal sealed record UpdateProgress(
+    UpdatePhase Phase,
+    string StatusText,
+    string CurrentVersion,
+    string LatestVersion,
+    bool IsTerminal,
+    bool Succeeded,
+    bool RolledBack)
+{
+    public static UpdateProgress Initial(UpdateCheck check) => new(
+        UpdatePhase.Checking,
+        "正在准备更新",
+        check.CurrentVersion,
+        check.LatestVersion,
+        false,
+        false,
+        false);
+}

@@ -1,0 +1,11 @@
+New API Manager for Windows
+Copyright (c) 2026 winlin926
+
+This repository contains only the original source code of this Windows manager.
+It does not redistribute New API source code, binaries, databases, logs,
+credentials, API keys, or account information.
+
+New API is an independent upstream project maintained at
+https://github.com/QuantumNous/new-api and is distributed under AGPL-3.0.
+"New API" and related upstream names belong to their respective owners.
+This repository is an unofficial, unaffiliated project.
