@@ -1,7 +1,10 @@
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using NewApiManager.Wpf.Infrastructure;
+using NewApiManager.Wpf.Services;
 
 namespace NewApiManager.Verification;
 
@@ -13,6 +16,7 @@ internal static class Program
         {
             ("settings normalization", VerifySettingsNormalization),
             ("managed process path policy", VerifyManagedProcessPathPolicy),
+            ("external port rejection", VerifyExternalPortRejection),
             ("checksum rejection", VerifyChecksumRejection),
             ("rollback and database preservation", VerifyRollbackAndDatabasePreservation)
         };
@@ -81,6 +85,44 @@ internal static class Program
             "The configured executable path was not recognized.");
         AssertTrue(!AppPaths.PathsEqual(configuredExecutable, externalExecutable),
             "A same-named executable outside the configured directory was accepted.");
+    }
+
+    private static void VerifyExternalPortRejection()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"NewApiManager-Verification-Port-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(root, "new-api.exe"), Encoding.UTF8.GetBytes("placeholder"));
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+
+            AppPaths.Configure(new ManagerSettings
+            {
+                NewApiRoot = root,
+                ServicePort = ((IPEndPoint)listener.LocalEndpoint).Port
+            });
+
+            var closeConnection = Task.Run(async () =>
+            {
+                using var client = await listener.AcceptTcpClientAsync();
+            });
+
+            using var service = new NewApiService();
+            var result = service.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+            AssertTrue(!result.Succeeded, "The manager started while an external process owned the configured port.");
+            AssertTrue(result.Message.Contains("端口", StringComparison.Ordinal),
+                "The external port conflict was not reported.");
+            closeConnection.GetAwaiter().GetResult();
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     private static void VerifyChecksumRejection()
