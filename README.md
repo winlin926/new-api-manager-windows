@@ -2,68 +2,71 @@
 
 <img src="Assets/new-api-manager-icon.png" width="96" alt="New API 管理器图标">
 
-一个面向 Windows x64 的本地 WPF 管理器，用于启动、观察、停止和更新已经单独安装的 [New API](https://github.com/QuantumNous/new-api) 服务。
+`New API 管理器`是一个 Windows 本地桌面工具，用来管理你**已经单独安装好的** [New API](https://github.com/QuantumNous/new-api) 服务。它不是 New API 本体，也不替代上游项目；它把日常需要在终端里完成的启动、查看状态、打开网页、停止服务和检查更新，集中到一个 WPF 窗口中。
+
+如果你的电脑上已经有包含 `new-api.exe` 的目录，希望把它作为本地服务长期运行，这个项目就是为这类场景准备的。
 
 > 非官方关联项目。本仓库与 New API 上游项目没有隶属、授权或支持关系；`MIT` 只覆盖这里的管理器原创源码，New API 仍按照上游的 `AGPL-3.0` 许可证单独分发。
 
-## 功能
+## 它解决什么问题
 
-- 启动、状态检查和打开本地网页，浏览器地址固定使用 `localhost`，健康检查固定使用 `127.0.0.1`。
-- 首次运行先尝试管理器所在目录；找不到 `new-api.exe` 时自动打开设置窗口。
-- 设置保存在 `%LOCALAPPDATA%\NewApiManager\settings.json`，包含 `newApiRoot`、`servicePort`（默认 `3000`）和可选 `proxyUrl`。
-- 停止前要求确认，并且只终止唯一一个路径完全匹配当前设置目录 `new-api.exe` 的进程及其子进程。路径无法读取、出现多个匹配进程或端口由外部程序占用时，管理器拒绝危险操作。
-- 从 `QuantumNous/new-api` 官方 Release 读取 Windows x64 资产与 `checksums-windows.txt`，验证 SHA-256 后才替换二进制。
-- 更新前仅备份 `new-api.exe` 和版本标记；更新失败会恢复旧二进制和版本标记并尝试重启。数据库、日志、密钥和账户信息不会被读取、复制、删除或替换。
+New API 在 Windows 上可以直接运行，但日常维护通常仍要记住服务目录、端口、启动命令、浏览器地址和更新步骤。这个管理器围绕一个本地 `new-api.exe` 实例提供固定的操作入口：
 
-## 本仓库不包含
+- **启动服务**：从你选定的 New API 安装目录启动 `new-api.exe`。
+- **查看状态**：检查服务是否已在设定端口正常响应。
+- **打开管理网页**：服务可用后直接打开本机网页，不需要手动拼地址。
+- **安全停止**：只处理路径与当前配置完全一致的服务进程，避免误结束其他程序。
+- **检查并安装更新**：从 New API 官方 Release 获取 Windows x64 更新，完成校验后再替换本地程序。
+
+## 适合的使用场景
+
+### 在个人 Windows 电脑上运行 New API
+
+你已经下载并配置好了 New API，只是不想每次开终端、切目录再执行程序。打开管理器后，选择一次 `new-api.exe` 所在目录，之后可从桌面窗口启动服务并打开 `http://localhost:端口/`。
+
+### 把 New API 当作日常本地服务维护
+
+服务需要经常启动、确认是否还活着，或在使用完后正常停止。管理器会用 `127.0.0.1` 做内部健康检查，同时使用 `localhost` 打开浏览器页面，避免把本地访问流程分散到多个命令里。
+
+### 希望更新时有明确的保护措施
+
+更新不是直接覆盖文件：管理器先读取 New API 官方 Release 的 Windows x64 资产和 SHA-256 校验清单，校验通过后才替换。它只备份和处理 `new-api.exe` 及版本标记；数据库、日志、密钥和账户信息不属于更新范围。替换、启动或健康检查失败时，会恢复旧二进制和版本标记。
+
+## 日常使用
+
+1. 先按 [New API 官方说明](https://github.com/QuantumNous/new-api) 单独安装并配置服务，确保目录中存在 `new-api.exe`。
+2. 构建或运行本管理器。第一次找不到同目录的 `new-api.exe` 时，会自动打开设置窗口。
+3. 选择**包含 `new-api.exe` 的目录**，确认服务端口。默认端口是 `3000`；网络受限时可选择填写仅供检查官方 Release 使用的代理地址。
+4. 在主窗口启动服务，确认状态后点击打开网页；需要结束服务时使用停止按钮，需要升级时先检查更新再执行更新。
+
+管理器的设置仅保存在当前 Windows 用户的 `%LOCALAPPDATA%\NewApiManager\settings.json`，不会写入系统环境变量或修改 New API 的数据库配置。
+
+## 使用边界
+
+这个仓库只提供管理器源码，不包含以下内容：
 
 - New API 上游源码或 `new-api.exe` 二进制。
 - Windows 管理器 EXE、PDB、发布包或安装器。
 - 数据库、日志、截图、本机配置、API Key、账号信息或环境文件。
 
-首次提交仅发布可复现的源码。需要分发构建产物时，应通过 GitHub Release 单独发布。
+它面向 Windows x64 的本地 `new-api.exe` 服务，不管理 Docker、远程服务器或其他来源的同名进程。端口由外部程序占用、进程路径无法确认或出现多个匹配进程时，停止和更新操作会拒绝继续。
 
-## 安装条件
+## 从源码构建
 
-- Windows x64。
-- 已单独从 [New API 官方仓库](https://github.com/QuantumNous/new-api) 安装的 `new-api.exe`。
-- 从源码构建时需要 .NET 10 SDK，且 `dotnet` 可从 `PATH` 调用。
-
-## 首次配置
-
-1. 构建或启动管理器。
-2. 首次找不到同目录的 `new-api.exe` 时，点击自动弹出的“设置”窗口中的“选择目录”。
-3. 选择**包含 `new-api.exe` 的目录**，确认服务端口，必要时填写仅供管理器访问 GitHub Release 使用的 HTTP/HTTPS 代理。
-4. 保存后，管理器只会把这些设置写入当前用户的 `%LOCALAPPDATA%\NewApiManager\settings.json`。
-
-示例设置文件：
-
-```json
-{
-  "newApiRoot": "D:\\NewAPI",
-  "servicePort": 3000,
-  "proxyUrl": null
-}
-```
-
-不要把数据库路径、密钥、Cookie、账号信息或系统全局代理写入该文件。
-
-## 构建与发布
-
-在仓库根目录运行：
+需要 Windows x64 和 .NET 10 SDK，并确保 `dotnet` 可从 `PATH` 调用。在仓库根目录执行：
 
 ```powershell
 pwsh -NoProfile -File .\build.ps1
 ```
 
-默认发布到 `publish`。可以指定输出目录，或显式复制到一个部署目录：
+默认发布到 `publish`。可指定输出目录，或显式复制到部署目录：
 
 ```powershell
 pwsh -NoProfile -File .\build.ps1 -OutputPath D:\package\new-api-manager
 pwsh -NoProfile -File .\build.ps1 -DeploymentDirectory D:\NewAPI
 ```
 
-脚本只使用 `PATH` 中的 `dotnet`；没有硬编码个人目录、缓存目录或代理地址。若 SDK 不在 `PATH`，可传入 `-Dotnet C:\path\to\dotnet.exe`。
+构建脚本不包含个人目录、固定代理或固定部署路径；若 SDK 不在 `PATH`，可传入 `-Dotnet C:\path\to\dotnet.exe`。
 
 ## 验证
 
@@ -71,37 +74,11 @@ pwsh -NoProfile -File .\build.ps1 -DeploymentDirectory D:\NewAPI
 pwsh -NoProfile -File .\verify.ps1
 ```
 
-验证程序覆盖设置归一化、受管进程的精确路径识别、错误校验和拒绝、更新失败后的二进制/版本标记回滚，以及数据库文件不被更新事务修改。
+验证程序覆盖设置处理、受管进程的精确路径识别、外部进程拒绝、校验和失败、更新失败回滚，以及数据库文件不被更新事务修改。
 
-## 停止与更新安全机制
+## 项目关系与许可证
 
-停止与更新都不会调用 `stop-new-api.exe` 或 `update-new-api.exe`。停止操作会重新检查进程完整路径，确认后才结束唯一匹配的服务进程。若路径不确定、存在多个匹配进程或端口处于异常状态，操作会中止。
-
-更新顺序为：下载官方资产 -> 读取官方 SHA-256 清单 -> 校验 -> 备份当前可执行文件/版本标记 -> 安全停止 -> 原子替换 -> 启动 -> 健康检查。替换、启动或健康检查失败时，管理器恢复旧二进制和版本标记；不会改动 `one-api.db`、日志或密钥。
-
-更新功能只在服务已运行且通过健康检查时可用。网络受限环境可在设置中填写临时 HTTP/HTTPS 代理；该值仅保存为当前用户的本地设置。
-
-## 常见问题
-
-**提示找不到 `new-api.exe`**
-
-打开“设置”，选择实际包含 `new-api.exe` 的目录。不要选择数据库文件或父目录。
-
-**提示端口被其他程序占用**
-
-管理器不会结束外部程序。请检查该端口的占用者，或把设置中的端口改为 New API 实际监听的端口。
-
-**更新被拒绝**
-
-官方 Release 缺少目标 Windows 资产、校验清单或校验结果不一致时，管理器会拒绝安装。请稍后重试或从上游 Release 手动处理。
-
-**更新失败后服务没有恢复**
-
-管理器已保留旧 `new-api.exe` 与版本标记备份。检查本地服务日志和端口占用后再手动启动；数据库和密钥不会因这次更新被修改。
-
-## 上游项目与许可证
-
-- 上游：[`QuantumNous/new-api`](https://github.com/QuantumNous/new-api)
+- 上游服务：[`QuantumNous/new-api`](https://github.com/QuantumNous/new-api)
 - 上游许可证：[`AGPL-3.0`](https://github.com/QuantumNous/new-api/blob/main/LICENSE)
 - 本管理器许可证：[MIT](LICENSE)
 
