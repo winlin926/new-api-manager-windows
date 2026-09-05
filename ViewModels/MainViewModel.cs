@@ -267,6 +267,33 @@ internal sealed class MainViewModel : ObservableObject
         });
     }
 
+    public async Task RefreshQuietlyAsync()
+    {
+        // The periodic timer calls this every few seconds; going through the busy path would
+        // flash the busy badge and disable every command on each tick.
+        if (!await _operationGate.WaitAsync(0))
+        {
+            return;
+        }
+
+        try
+        {
+            var probe = await _service.ProbeAsync(_lifetime.Token);
+            ApplyProbe(probe, recordTransition: true);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            HandleUnexpectedException(exception);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
     private async Task StartAsync()
     {
         await RunOperationAsync("正在启动服务", async cancellationToken =>
@@ -321,7 +348,7 @@ internal sealed class MainViewModel : ObservableObject
         });
     }
 
-    private async Task CheckUpdatesAsync()
+    public async Task CheckUpdatesAsync()
     {
         if (NeedsConfiguration)
         {
@@ -340,6 +367,7 @@ internal sealed class MainViewModel : ObservableObject
 
         try
         {
+            var previousCheck = _latestUpdateCheck;
             UpdateState = UpdateCheckState.Checking;
             UpdateStatus = "正在检查官方版本";
             var check = await _updates.CheckLatestAsync(_lifetime.Token);
@@ -354,19 +382,31 @@ internal sealed class MainViewModel : ObservableObject
                     UpdateState = UpdateCheckState.Current;
                     UpdateStatus = check.Detail;
                     ClearUpdateError();
-                    AddActivity(ActivityTone.Success, "已是最新版");
+                    if (previousCheck?.State != UpdateCheckState.Current)
+                    {
+                        AddActivity(ActivityTone.Success, "已是最新版");
+                    }
                     break;
                 case UpdateCheckState.Available:
                     UpdateState = UpdateCheckState.Available;
                     UpdateStatus = check.Detail;
                     ClearUpdateError();
-                    AddActivity(ActivityTone.Warning, $"发现官方新版本 {check.LatestVersion}");
+                    if (previousCheck?.State != UpdateCheckState.Available ||
+                        !string.Equals(previousCheck.LatestVersion, check.LatestVersion, StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddActivity(ActivityTone.Warning, $"发现官方新版本 {check.LatestVersion}");
+                    }
                     break;
                 default:
                     UpdateState = UpdateCheckState.Failed;
                     UpdateStatus = check.Detail;
-                    SetUpdateError(check.Detail, AppPaths.ManagerLogPath);
-                    AddActivity(ActivityTone.Error, check.Detail);
+                    var failureChanged = previousCheck?.State != UpdateCheckState.Failed ||
+                        !string.Equals(previousCheck.Detail, check.Detail, StringComparison.Ordinal);
+                    SetUpdateError(check.Detail, AppPaths.ManagerLogPath, writeLog: failureChanged);
+                    if (failureChanged)
+                    {
+                        AddActivity(ActivityTone.Error, check.Detail);
+                    }
                     break;
             }
         }
@@ -612,12 +652,15 @@ internal sealed class MainViewModel : ObservableObject
         RefreshErrorPresentation();
     }
 
-    private void SetUpdateError(string message, string logPath)
+    private void SetUpdateError(string message, string logPath, bool writeLog = true)
     {
         _updateErrorText = message;
         _updateErrorLogPath = logPath;
         RefreshErrorPresentation();
-        WriteManagerLog(message);
+        if (writeLog)
+        {
+            WriteManagerLog(message);
+        }
     }
 
     private void ClearUpdateError()
@@ -645,17 +688,29 @@ internal sealed class MainViewModel : ObservableObject
         WriteManagerLog(message);
     }
 
+    private const long ManagerLogRotationThresholdBytes = 1024 * 1024;
+
     private static void WriteManagerLog(string message)
     {
         try
         {
             Directory.CreateDirectory(AppPaths.ManagerDataDirectory);
+            RotateManagerLog(AppPaths.ManagerLogPath);
             var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}";
             File.AppendAllText(AppPaths.ManagerLogPath, line, new UTF8Encoding(false));
         }
         catch
         {
             // Logging must never block service management.
+        }
+    }
+
+    private static void RotateManagerLog(string logPath)
+    {
+        var fileInfo = new FileInfo(logPath);
+        if (fileInfo.Exists && fileInfo.Length >= ManagerLogRotationThresholdBytes)
+        {
+            File.Move(logPath, logPath + ".old", overwrite: true);
         }
     }
 
