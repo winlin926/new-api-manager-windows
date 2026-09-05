@@ -13,6 +13,8 @@ public partial class SettingsWindow : Window
         NewApiRootTextBox.Text = settings.NewApiRoot;
         ServicePortTextBox.Text = settings.ServicePort.ToString();
         ProxyUrlTextBox.Text = settings.ProxyUrl ?? string.Empty;
+        MinimizeToTrayCheckBox.IsChecked = settings.MinimizeToTray;
+        GuardianEnabledCheckBox.IsChecked = settings.GuardianEnabled;
     }
 
     internal ManagerSettings? SavedSettings { get; private set; }
@@ -77,7 +79,9 @@ public partial class SettingsWindow : Window
             {
                 NewApiRoot = root,
                 ServicePort = port,
-                ProxyUrl = string.IsNullOrWhiteSpace(proxyUrl) ? null : proxyUrl
+                ProxyUrl = string.IsNullOrWhiteSpace(proxyUrl) ? null : proxyUrl,
+                MinimizeToTray = MinimizeToTrayCheckBox.IsChecked == true,
+                GuardianEnabled = GuardianEnabledCheckBox.IsChecked == true
             },
             AppContext.BaseDirectory);
         DialogResult = true;

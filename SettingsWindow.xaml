@@ -18,6 +18,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="14" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="20" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -81,7 +83,32 @@
                        Foreground="#5A6570" />
         </StackPanel>
 
-        <StackPanel Grid.Row="8"
+        <StackPanel Grid.Row="8">
+            <TextBlock Text="行为选项"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Foreground="#1F2A33" />
+            <CheckBox x:Name="MinimizeToTrayCheckBox"
+                      Content="关闭窗口时最小化到系统托盘"
+                      Margin="0,9,0,0"
+                      FontSize="13" />
+            <TextBlock Text="默认关闭：关闭窗口即完全退出。开启后窗口隐藏到托盘，左键单击或双击托盘图标恢复。"
+                       Margin="20,4,0,0"
+                       FontSize="12"
+                       Foreground="#5A6570"
+                       TextWrapping="Wrap" />
+            <CheckBox x:Name="GuardianEnabledCheckBox"
+                      Content="服务意外退出时自动拉起"
+                      Margin="0,11,0,0"
+                      FontSize="13" />
+            <TextBlock Text="仅管理器运行期间生效：状态检测发现服务进程消失时自动启动并记录活动；主动停止和更新期间不会触发。"
+                       Margin="20,4,0,0"
+                       FontSize="12"
+                       Foreground="#5A6570"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="10"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
             <Button Content="取消"
