@@ -6,7 +6,7 @@
 
 如果你的电脑上已经有包含 `new-api.exe` 的目录，希望把它作为本地服务长期运行，这个项目就是为这类场景准备的。
 
-![New API 管理器主界面，展示服务状态、版本更新和最近活动](Assets/new-api-manager-main-window.png)
+![New API 管理器主界面，展示服务状态、版本更新和最近活动](Assets/new-api-manager-main-window-v1.1.0.png)
 
 > 非官方关联项目。本仓库与 New API 上游项目没有隶属、授权或支持关系；`MIT` 只覆盖这里的管理器原创源码，New API 仍按照上游的 `AGPL-3.0` 许可证单独分发。
 
