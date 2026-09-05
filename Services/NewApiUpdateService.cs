@@ -164,11 +164,23 @@ internal sealed class NewApiUpdateService
             progress = Report(
                 progressReporter,
                 progress with { Phase = UpdatePhase.Stopping, StatusText = "正在停止受管 New API 服务" });
-            var stopResult = await _service.StopAsync(cancellationToken).ConfigureAwait(false);
-            if (!stopResult.Succeeded)
+            var preStopProbe = await _service.ProbeAsync(cancellationToken).ConfigureAwait(false);
+            if (preStopProbe.CanStop)
             {
-                return ReportFailure($"更新前无法安全停止服务：{stopResult.Message}", knownCheck, progressReporter);
+                var stopResult = await _service.StopAsync(cancellationToken).ConfigureAwait(false);
+                if (!stopResult.Succeeded)
+                {
+                    return ReportFailure($"更新前无法安全停止服务：{stopResult.Message}", knownCheck, progressReporter);
+                }
             }
+
+            progress = Report(
+                progressReporter,
+                progress with { Phase = UpdatePhase.BackingUp, StatusText = "正在备份数据库" });
+            backup = UpdateFileTransaction.CaptureDatabaseBackup(
+                backup,
+                AppPaths.DatabasePath,
+                AppPaths.BackupDirectory);
 
             progress = Report(
                 progressReporter,
@@ -278,7 +290,11 @@ internal sealed class NewApiUpdateService
                     false,
                     false,
                     true));
-            UpdateFileTransaction.Restore(backup, AppPaths.ServiceExecutablePath, AppPaths.VersionMarkerPath);
+            UpdateFileTransaction.Restore(
+                backup,
+                AppPaths.ServiceExecutablePath,
+                AppPaths.VersionMarkerPath,
+                AppPaths.DatabasePath);
             var restartResult = await _service.StartAsync(cancellationToken).ConfigureAwait(false);
             var status = restartResult.Succeeded
                 ? $"更新失败，已还原并恢复原版本服务：{failureReason}"

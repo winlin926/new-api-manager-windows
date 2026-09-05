@@ -18,7 +18,8 @@ internal static class Program
             ("managed process path policy", VerifyManagedProcessPathPolicy),
             ("external port rejection", VerifyExternalPortRejection),
             ("checksum rejection", VerifyChecksumRejection),
-            ("rollback and database preservation", VerifyRollbackAndDatabasePreservation)
+            ("rollback and database preservation", VerifyRollbackAndDatabasePreservation),
+            ("database backup without existing database", VerifyDatabaseBackupWithoutDatabase)
         };
 
         var failures = new List<string>();
@@ -158,22 +159,60 @@ internal static class Program
 
             File.WriteAllBytes(executable, Encoding.UTF8.GetBytes("old executable"));
             File.WriteAllText(versionMarker, "v1.0.0\n", new UTF8Encoding(false));
-            File.WriteAllBytes(database, Encoding.UTF8.GetBytes("database must stay unchanged"));
-            var databaseHashBefore = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(database)));
+            File.WriteAllText(database, "old database contents");
 
             var backup = UpdateFileTransaction.CreateBackup(executable, versionMarker, backupDirectory, "v1.0.0");
+            backup = UpdateFileTransaction.CaptureDatabaseBackup(backup, database, backupDirectory);
             File.WriteAllBytes(downloaded, Encoding.UTF8.GetBytes("new executable"));
             UpdateFileTransaction.Replace(downloaded, executable, updateDirectory);
             AssertEqual("new executable", Encoding.UTF8.GetString(File.ReadAllBytes(executable)),
                 "The downloaded executable was not installed.");
 
-            UpdateFileTransaction.Restore(backup, executable, versionMarker);
+            // Simulate the new version migrating the schema before its health check fails.
+            File.WriteAllText(database, "migrated database contents");
+
+            UpdateFileTransaction.Restore(backup, executable, versionMarker, database);
             AssertEqual("old executable", Encoding.UTF8.GetString(File.ReadAllBytes(executable)),
                 "Rollback did not restore the previous executable.");
             AssertEqual("v1.0.0", File.ReadAllText(versionMarker).Trim(),
                 "Rollback did not restore the previous version marker.");
-            var databaseHashAfter = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(database)));
-            AssertEqual(databaseHashBefore, databaseHashAfter, "The database was modified during rollback.");
+            AssertEqual("old database contents", File.ReadAllText(database),
+                "Rollback did not restore the pre-update database.");
+            var migratedPath = Path.Combine(backupDirectory, $"{backup.BaseName}.migrated.db");
+            AssertTrue(File.Exists(migratedPath), "The migrated database was not preserved for recovery.");
+            AssertEqual("migrated database contents", File.ReadAllText(migratedPath),
+                "The preserved migrated database does not match the new-version contents.");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    private static void VerifyDatabaseBackupWithoutDatabase()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"NewApiManager-Verification-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var executable = Path.Combine(root, "new-api.exe");
+            var versionMarker = Path.Combine(root, "new-api.version");
+            var database = Path.Combine(root, "one-api.db");
+            var backupDirectory = Path.Combine(root, "versions", "new-api-manager-backups");
+
+            File.WriteAllBytes(executable, Encoding.UTF8.GetBytes("old executable"));
+            File.WriteAllText(versionMarker, "v1.0.0\n", new UTF8Encoding(false));
+
+            var backup = UpdateFileTransaction.CreateBackup(executable, versionMarker, backupDirectory, "v1.0.0");
+            backup = UpdateFileTransaction.CaptureDatabaseBackup(backup, database, backupDirectory);
+            AssertEqual(0, backup.DatabaseFiles.Count,
+                "No database backup should be captured when the database does not exist.");
+
+            UpdateFileTransaction.Restore(backup, executable, versionMarker, database);
+            AssertTrue(!File.Exists(database), "Rollback must not fabricate a database that never existed.");
         }
         finally
         {

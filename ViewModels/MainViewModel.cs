@@ -383,15 +383,17 @@ internal sealed class MainViewModel : ObservableObject
 
     private async Task ApplyUpdateAsync()
     {
-        if (CurrentServiceState != ServiceState.Running || _latestUpdateCheck?.State != UpdateCheckState.Available)
+        if (_latestUpdateCheck?.State != UpdateCheckState.Available ||
+            CurrentServiceState is not (ServiceState.Running or ServiceState.Stopped))
         {
-            SetUpdateError("请先启动并确认服务健康后再更新。", AppPaths.ManagerLogPath);
+            SetUpdateError("服务正在启动或状态异常，请先刷新状态后再更新。", AppPaths.ManagerLogPath);
             return;
         }
 
-        var accepted = ConfirmUpdate?.Invoke(
-            "更新期间 New API 会短暂停止，并自动执行备份、校验和健康检查。是否继续？",
-            "确认更新") ?? false;
+        var message = CurrentServiceState == ServiceState.Running
+            ? "更新期间 New API 会短暂停止，并自动执行备份、校验和健康检查。是否继续？"
+            : "服务当前未运行。更新将自动执行备份、校验，完成后启动服务并进行健康检查。是否继续？";
+        var accepted = ConfirmUpdate?.Invoke(message, "确认更新") ?? false;
         if (!accepted)
         {
             return;
@@ -668,7 +670,8 @@ internal sealed class MainViewModel : ObservableObject
     private bool CanStart() => !IsBusy && !NeedsConfiguration && CurrentServiceState == ServiceState.Stopped;
     private bool CanStop() => !IsBusy && (_lastProbe?.CanStop ?? false);
     private bool CanCheckUpdates() => !IsBusy && !NeedsConfiguration && UpdateState != UpdateCheckState.Checking;
-    private bool CanApplyUpdate() => !IsBusy && CurrentServiceState == ServiceState.Running && IsUpdateAvailable;
+    private bool CanApplyUpdate() => !IsBusy && IsUpdateAvailable &&
+        CurrentServiceState is ServiceState.Running or ServiceState.Stopped;
     private bool CanOpenWeb() => !IsBusy && CurrentServiceState == ServiceState.Running;
     private bool CanOpenLog() => !IsBusy && HasError;
     private bool CanOpenSettings() => !IsBusy;

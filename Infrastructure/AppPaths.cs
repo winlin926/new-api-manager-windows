@@ -41,6 +41,7 @@ internal static class AppPaths
     public static string UpdateMutexName => BuildMutexName("update");
     public static string ServiceExecutablePath => Path.Combine(Root, "new-api.exe");
     public static string VersionMarkerPath => Path.Combine(Root, "new-api.version");
+    public static string DatabasePath => Path.Combine(Root, "one-api.db");
     public static string BackupDirectory => Path.Combine(Root, "versions", "new-api-manager-backups");
     public static string UpdateTempDirectory => Path.Combine(Root, ".new-api-manager-update");
     public static string ManagerDataDirectory => Path.Combine(

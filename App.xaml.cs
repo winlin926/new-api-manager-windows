@@ -15,11 +15,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs eventArgs)
     {
-        _instanceMutex = new Mutex(true, InstanceMutexName, out var createdNew);
-        if (!createdNew)
+        if (!TryAcquireInstanceMutex())
         {
-            _instanceMutex.Dispose();
-            _instanceMutex = null;
             MessageBox.Show(
                 "New API 管理器已经在运行。",
                 "New API 管理器",
@@ -29,8 +26,50 @@ public partial class App : Application
             return;
         }
 
-        _ownsInstanceMutex = true;
         base.OnStartup(eventArgs);
+    }
+
+    private bool TryAcquireInstanceMutex()
+    {
+        Mutex? mutex;
+        var createdNew = false;
+        try
+        {
+            mutex = Mutex.OpenExisting(InstanceMutexName);
+        }
+        catch (WaitHandleCannotBeOpenedException)
+        {
+            mutex = new Mutex(true, InstanceMutexName, out createdNew);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Held by another user session or an elevated process; treat it as a running instance.
+            return false;
+        }
+
+        if (!createdNew)
+        {
+            var acquired = false;
+            try
+            {
+                acquired = mutex.WaitOne(TimeSpan.Zero);
+            }
+            catch (AbandonedMutexException)
+            {
+                // A previous instance crashed without releasing the mutex; take over ownership.
+                acquired = true;
+            }
+
+            if (!acquired)
+            {
+                mutex.Dispose();
+                return false;
+            }
+        }
+
+        _instanceMutex = mutex;
+        _ownsInstanceMutex = true;
+        return true;
     }
 
     protected override void OnExit(ExitEventArgs eventArgs)
