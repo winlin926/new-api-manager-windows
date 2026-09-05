@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using NewApiManager.Wpf.Infrastructure;
+using NewApiManager.Wpf.Models;
 using NewApiManager.Wpf.Services;
 
 namespace NewApiManager.Verification;
@@ -19,7 +20,8 @@ internal static class Program
             ("external port rejection", VerifyExternalPortRejection),
             ("checksum rejection", VerifyChecksumRejection),
             ("rollback and database preservation", VerifyRollbackAndDatabasePreservation),
-            ("database backup without existing database", VerifyDatabaseBackupWithoutDatabase)
+            ("database backup without existing database", VerifyDatabaseBackupWithoutDatabase),
+            ("guardian policy", VerifyGuardianPolicy)
         };
 
         var failures = new List<string>();
@@ -221,6 +223,26 @@ internal static class Program
                 Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    private static void VerifyGuardianPolicy()
+    {
+        var now = DateTime.UtcNow;
+
+        AssertTrue(GuardianPolicy.ShouldRestart(ServiceState.Running, ServiceState.Stopped, true, null, now),
+            "An unexpected exit right after a healthy probe should trigger the guardian.");
+        AssertTrue(!GuardianPolicy.ShouldRestart(ServiceState.Running, ServiceState.Stopped, false, null, now),
+            "The guardian must not trigger when it is disabled.");
+        AssertTrue(!GuardianPolicy.ShouldRestart(ServiceState.Running, ServiceState.Stopped, true, now.AddSeconds(-5), now),
+            "The guardian must stay quiet right after a deliberate stop or update.");
+        AssertTrue(GuardianPolicy.ShouldRestart(ServiceState.Running, ServiceState.Stopped, true, now.AddSeconds(-16), now),
+            "The guardian should trigger again once the deliberate-stop cooldown has passed.");
+        AssertTrue(!GuardianPolicy.ShouldRestart(ServiceState.Running, ServiceState.CheckFailed, true, null, now),
+            "Only a clean Stopped result may trigger the guardian.");
+        AssertTrue(!GuardianPolicy.ShouldRestart(ServiceState.Stopped, ServiceState.Stopped, true, null, now),
+            "A service that was already stopped must not trigger the guardian.");
+        AssertTrue(!GuardianPolicy.ShouldRestart(ServiceState.Starting, ServiceState.Stopped, true, null, now),
+            "A service that never reached Running must not trigger the guardian.");
     }
 
     private static void AssertTrue(bool condition, string message)

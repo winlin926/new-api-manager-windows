@@ -22,6 +22,7 @@ internal sealed class MainViewModel : ObservableObject
     private ServiceState? _lastObservedServiceState;
     private UpdateCheck? _latestUpdateCheck;
     private UpdatePhase _lastUpdatePhase;
+    private DateTime? _lastIntentionalStopAt;
     private bool _isBusy;
     private string _busyMessage = string.Empty;
     private ServiceState _serviceState = ServiceState.Stopped;
@@ -271,6 +272,7 @@ internal sealed class MainViewModel : ObservableObject
     {
         // The periodic timer calls this every few seconds; going through the busy path would
         // flash the busy badge and disable every command on each tick.
+        var needsGuardianRestart = false;
         if (!await _operationGate.WaitAsync(0))
         {
             return;
@@ -278,8 +280,15 @@ internal sealed class MainViewModel : ObservableObject
 
         try
         {
+            var previousState = _lastObservedServiceState;
             var probe = await _service.ProbeAsync(_lifetime.Token);
             ApplyProbe(probe, recordTransition: true);
+            needsGuardianRestart = GuardianPolicy.ShouldRestart(
+                previousState,
+                probe.State,
+                AppPaths.Settings.GuardianEnabled,
+                _lastIntentionalStopAt,
+                DateTime.UtcNow);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -292,6 +301,35 @@ internal sealed class MainViewModel : ObservableObject
         {
             _operationGate.Release();
         }
+
+        if (needsGuardianRestart)
+        {
+            await RestartAfterUnexpectedExitAsync();
+        }
+    }
+
+    private async Task RestartAfterUnexpectedExitAsync()
+    {
+        AddActivity(ActivityTone.Warning, "检测到服务进程意外退出，正在自动拉起");
+        await RunOperationAsync("正在自动拉起服务", async cancellationToken =>
+        {
+            var result = await _service.StartAsync(cancellationToken);
+            if (result.Probe is not null)
+            {
+                ApplyProbe(result.Probe, recordTransition: false);
+            }
+
+            if (result.Succeeded)
+            {
+                ClearServiceError();
+                AddActivity(ActivityTone.Success, "服务已自动拉起并通过健康检查");
+            }
+            else
+            {
+                SetServiceError(result.Message, AppPaths.ManagerLogPath);
+                AddActivity(ActivityTone.Error, result.Message);
+            }
+        });
     }
 
     private async Task StartAsync()
@@ -329,6 +367,7 @@ internal sealed class MainViewModel : ObservableObject
 
         await RunOperationAsync("正在停止服务", async cancellationToken =>
         {
+            _lastIntentionalStopAt = DateTime.UtcNow;
             var result = await _service.StopAsync(cancellationToken);
             if (result.Probe is not null)
             {
@@ -441,6 +480,7 @@ internal sealed class MainViewModel : ObservableObject
 
         await RunOperationAsync("正在执行更新", async cancellationToken =>
         {
+            _lastIntentionalStopAt = DateTime.UtcNow;
             UpdateState = UpdateCheckState.Updating;
             UpdateStatus = "正在执行官方更新";
             _lastUpdatePhase = UpdatePhase.None;

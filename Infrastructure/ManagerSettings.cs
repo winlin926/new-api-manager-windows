@@ -7,12 +7,16 @@ internal sealed class ManagerSettings
     public string NewApiRoot { get; set; } = string.Empty;
     public int ServicePort { get; set; } = 3000;
     public string? ProxyUrl { get; set; }
+    public bool MinimizeToTray { get; set; }
+    public bool GuardianEnabled { get; set; } = true;
 
     public ManagerSettings Clone() => new()
     {
         NewApiRoot = NewApiRoot,
         ServicePort = ServicePort,
-        ProxyUrl = ProxyUrl
+        ProxyUrl = ProxyUrl,
+        MinimizeToTray = MinimizeToTray,
+        GuardianEnabled = GuardianEnabled
     };
 
     public static ManagerSettings Normalize(ManagerSettings? candidate, string defaultRoot)
@@ -51,7 +55,9 @@ internal sealed class ManagerSettings
         {
             NewApiRoot = root,
             ServicePort = port,
-            ProxyUrl = proxyUrl
+            ProxyUrl = proxyUrl,
+            MinimizeToTray = candidate?.MinimizeToTray ?? false,
+            GuardianEnabled = candidate?.GuardianEnabled ?? true
         };
     }
 }
