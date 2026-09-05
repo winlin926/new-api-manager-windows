@@ -7,16 +7,10 @@ namespace NewApiManager.Wpf;
 
 public partial class MainWindow : Window
 {
-    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(6);
-
     private readonly MainViewModel _viewModel = new();
     private readonly DispatcherTimer _refreshTimer = new()
     {
         Interval = TimeSpan.FromSeconds(5)
-    };
-    private readonly DispatcherTimer _updateCheckTimer = new()
-    {
-        Interval = UpdateCheckInterval
     };
 
     public MainWindow()
@@ -27,7 +21,6 @@ public partial class MainWindow : Window
         _viewModel.ConfirmStop = ConfirmStop;
         _viewModel.OpenSettings = OpenSettings;
         _refreshTimer.Tick += RefreshTimer_Tick;
-        _updateCheckTimer.Tick += UpdateCheckTimer_Tick;
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs eventArgs)
@@ -39,7 +32,6 @@ public partial class MainWindow : Window
         }
 
         _refreshTimer.Start();
-        _updateCheckTimer.Start();
     }
 
     private async void RefreshTimer_Tick(object? sender, EventArgs eventArgs)
@@ -47,15 +39,9 @@ public partial class MainWindow : Window
         await _viewModel.RefreshQuietlyAsync();
     }
 
-    private async void UpdateCheckTimer_Tick(object? sender, EventArgs eventArgs)
-    {
-        await _viewModel.CheckUpdatesAsync();
-    }
-
     private void Window_Closing(object? sender, CancelEventArgs eventArgs)
     {
         _refreshTimer.Stop();
-        _updateCheckTimer.Stop();
         _viewModel.Shutdown();
     }
 
