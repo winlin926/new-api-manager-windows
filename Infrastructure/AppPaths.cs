@@ -9,7 +9,7 @@ internal static class AppPaths
     private static readonly object SettingsGate = new();
     private static ManagerSettings _settings = SettingsStore.Load();
 
-    public const string LatestReleaseApiUrl = "https://api.github.com/repos/QuantumNous/new-api/releases/latest";
+    public const string LatestReleaseUrl = "https://github.com/QuantumNous/new-api/releases/latest";
 
     public static ManagerSettings Settings
     {
@@ -48,6 +48,7 @@ internal static class AppPaths
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NewApiManager");
     public static string ManagerLogPath => Path.Combine(ManagerDataDirectory, "new-api-manager.log");
+    public static string OfficialReleaseCachePath => Path.Combine(ManagerDataDirectory, "official-release.json");
     public static string ServiceLogDirectory => Path.Combine(Root, "logs");
     public static bool IsConfigured => File.Exists(ServiceExecutablePath);
 

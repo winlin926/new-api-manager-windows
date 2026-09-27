@@ -195,14 +195,14 @@
                                 <StackPanel>
                                     <TextBlock Text="{Binding UpdateStatus}"
                                                FontSize="14"
-                                               Foreground="#28313A"
+                                               Foreground="{Binding UpdateStatusBrush}"
                                                TextWrapping="Wrap" />
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                         <TextBlock Text="当前版本：" FontSize="13" Foreground="#4A5560" />
                                         <TextBlock Text="{Binding CurrentVersion}" FontSize="13" Foreground="#4A5560" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <TextBlock Text="最新版本：" FontSize="13" Foreground="#4A5560" />
+                                        <TextBlock Text="{Binding ReleaseVersionLabel}" FontSize="13" Foreground="#4A5560" />
                                         <TextBlock Text="{Binding LatestVersion}" FontSize="13" Foreground="#4A5560" />
                                     </StackPanel>
                                 </StackPanel>
@@ -220,7 +220,7 @@
                             <Button Content="检查更新"
                                     Command="{Binding CheckUpdatesCommand}"
                                     Style="{StaticResource ActionButton}" />
-                            <Button Content="执行更新"
+                            <Button Content="{Binding InstallButtonText}"
                                     Command="{Binding ApplyUpdateCommand}"
                                     Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     Style="{StaticResource PrimaryButton}" />

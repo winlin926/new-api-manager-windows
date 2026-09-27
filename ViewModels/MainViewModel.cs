@@ -14,13 +14,21 @@ internal sealed class MainViewModel : ObservableObject
 {
     private readonly NewApiService _service = new();
     private readonly NewApiUpdateService _updates;
+    private readonly OfficialReleaseStore _releaseStore;
+    private readonly Action<ManagerSettings> _saveSettings;
+    private readonly Action<string> _writeLog;
     private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly SemaphoreSlim _updateCheckGate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
 
     private ServiceProbe? _lastProbe;
     private ServiceState? _lastObservedServiceState;
-    private UpdateCheck? _latestUpdateCheck;
+    private OfficialRelease? _lastRelease;
+    private bool _releaseFresh;
+    private bool _startupCheckStarted;
+    private bool _confirmingUpdate;
+    private CancellationTokenSource? _updateCheckCancellation;
+    private int _updateCheckGeneration;
     private UpdatePhase _lastUpdatePhase;
     private DateTime? _lastIntentionalStopAt;
     private bool _isBusy;
@@ -40,9 +48,17 @@ internal sealed class MainViewModel : ObservableObject
     private string _updateErrorText = string.Empty;
     private string _updateErrorLogPath = string.Empty;
 
-    public MainViewModel()
+    public MainViewModel(
+        NewApiUpdateService? updates = null,
+        OfficialReleaseStore? releaseStore = null,
+        Action<ManagerSettings>? saveSettings = null,
+        Action<string>? writeLog = null)
     {
-        _updates = new NewApiUpdateService(_service);
+        _updates = updates ?? new NewApiUpdateService(_service);
+        _releaseStore = releaseStore ?? new OfficialReleaseStore();
+        _saveSettings = saveSettings ?? SettingsStore.Save;
+        _writeLog = writeLog ?? WriteManagerLog;
+        _lastRelease = _releaseStore.Load();
         Activities.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasActivities));
         var currentVersion = _updates.ReadCurrentVersion();
         if (!string.IsNullOrWhiteSpace(currentVersion))
@@ -58,6 +74,7 @@ internal sealed class MainViewModel : ObservableObject
         OpenWebCommand = new RelayCommand(OpenWeb, CanOpenWeb);
         OpenLogCommand = new RelayCommand(OpenLog, CanOpenLog);
         OpenSettingsCommand = new RelayCommand(() => OpenSettings?.Invoke(), CanOpenSettings);
+        PresentRelease();
     }
 
     public ObservableCollection<ActivityEntry> Activities { get; } = [];
@@ -120,6 +137,7 @@ internal sealed class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(UpdateAccentBrush));
                 OnPropertyChanged(nameof(UpdatePanelBrush));
                 OnPropertyChanged(nameof(UpdatePanelBorderBrush));
+                OnPropertyChanged(nameof(UpdateStatusBrush));
                 OnPropertyChanged(nameof(IsUpdateAvailable));
                 NotifyCommandState();
             }
@@ -141,7 +159,13 @@ internal sealed class MainViewModel : ObservableObject
     public string CurrentVersion
     {
         get => _currentVersion;
-        private set => SetProperty(ref _currentVersion, value);
+        private set
+        {
+            if (SetProperty(ref _currentVersion, value))
+            {
+                OnPropertyChanged(nameof(IsUpdateAvailable));
+            }
+        }
     }
 
     public string LatestVersion
@@ -177,7 +201,15 @@ internal sealed class MainViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorText);
     public bool HasActivities => Activities.Count > 0;
-    public bool IsUpdateAvailable => UpdateState == UpdateCheckState.Available;
+    public bool IsUpdateAvailable => _lastRelease is not null &&
+        (!OfficialRelease.IsValidTag(CurrentVersion) ||
+         SemanticVersionComparer.Compare(_lastRelease.TagName, CurrentVersion) > 0);
+    public string ReleaseVersionLabel => _releaseFresh ? "最新版本：" : "上次获取版本：";
+    public string InstallButtonText => _lastRelease is null ? "执行更新" :
+        $"安装 {_lastRelease.TagName}{(_releaseFresh ? string.Empty : "（上次获取）")}";
+    public Brush UpdateStatusBrush => UpdateState == UpdateCheckState.Unavailable
+        ? new SolidColorBrush(Color.FromRgb(103, 112, 122))
+        : new SolidColorBrush(Color.FromRgb(40, 49, 58));
 
     public Brush ServiceAccentBrush => CurrentServiceState switch
     {
@@ -221,41 +253,61 @@ internal sealed class MainViewModel : ObservableObject
         }
 
         await RefreshAsync();
-        await CheckUpdatesAsync();
+    }
+
+    public Task CheckUpdatesOnStartupAsync()
+    {
+        if (_startupCheckStarted || NeedsConfiguration || _lifetime.IsCancellationRequested)
+        {
+            return Task.CompletedTask;
+        }
+
+        _startupCheckStarted = true;
+        return CheckUpdatesAsync();
     }
 
     public async Task ApplySettingsAsync(ManagerSettings settings)
     {
         var normalized = ManagerSettings.Normalize(settings, AppContext.BaseDirectory);
+        var previous = AppPaths.Settings;
+        var rootChanged = !AppPaths.PathsEqual(previous.NewApiRoot, normalized.NewApiRoot);
+        var connectionChanged = rootChanged || previous.ProxyUrl != normalized.ProxyUrl;
+        if (connectionChanged)
+        {
+            _updateCheckGeneration++;
+            _updateCheckCancellation?.Cancel();
+            _releaseFresh = false;
+        }
+
         AppPaths.Configure(normalized);
-        SettingsStore.Save(normalized);
+        _saveSettings(normalized);
         _lastProbe = null;
         _lastObservedServiceState = null;
-        _latestUpdateCheck = null;
         _lastUpdatePhase = UpdatePhase.None;
-        CurrentVersion = "未读取";
-        LatestVersion = "尚未检查";
-        UpdateState = UpdateCheckState.Idle;
-        UpdateStatus = "尚未检查更新";
-        LastCheckText = "上次检查：尚未检查";
+        CurrentVersion = _updates.ReadCurrentVersion();
+        if (string.IsNullOrWhiteSpace(CurrentVersion))
+        {
+            CurrentVersion = "未读取";
+        }
+        if (connectionChanged)
+        {
+            PresentRelease();
+        }
         OnPropertyChanged(nameof(CurrentSettings));
         OnPropertyChanged(nameof(NeedsConfiguration));
         OnPropertyChanged(nameof(BrowserUrlDisplay));
         OnPropertyChanged(nameof(NewApiRootDisplay));
         ClearServiceError();
         ClearUpdateError();
-        AddActivity(ActivityTone.Info, $"已切换 New API 安装目录：{AppPaths.Root}");
+        AddActivity(ActivityTone.Info, rootChanged ? $"已切换 New API 安装目录：{AppPaths.Root}" : "已保存设置");
         NotifyCommandState();
         await RefreshAsync();
-        if (!NeedsConfiguration)
-        {
-            await CheckUpdatesAsync();
-        }
     }
 
     public void Shutdown()
     {
         _lifetime.Cancel();
+        _updateCheckCancellation?.Cancel();
         _service.Dispose();
     }
 
@@ -389,13 +441,8 @@ internal sealed class MainViewModel : ObservableObject
 
     public async Task CheckUpdatesAsync()
     {
-        if (NeedsConfiguration)
+        if (NeedsConfiguration || IsBusy || _confirmingUpdate || _lifetime.IsCancellationRequested)
         {
-            UpdateState = UpdateCheckState.Idle;
-            UpdateStatus = "请先选择 New API 安装目录";
-            LatestVersion = "尚未检查";
-            LastCheckText = "上次检查：未配置";
-            NotifyCommandState();
             return;
         }
 
@@ -404,75 +451,105 @@ internal sealed class MainViewModel : ObservableObject
             return;
         }
 
+        var generation = ++_updateCheckGeneration;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _updateCheckCancellation = cancellation;
         try
         {
-            var previousCheck = _latestUpdateCheck;
             UpdateState = UpdateCheckState.Checking;
             UpdateStatus = "正在检查官方版本";
-            var check = await _updates.CheckLatestAsync(_lifetime.Token);
-            _latestUpdateCheck = check;
-            CurrentVersion = string.IsNullOrWhiteSpace(check.CurrentVersion) ? CurrentVersion : check.CurrentVersion;
-            LatestVersion = string.IsNullOrWhiteSpace(check.LatestVersion) ? "未获取" : check.LatestVersion;
-            LastCheckText = $"上次检查：{DateTime.Now:HH:mm}";
-
-            switch (check.State)
+            var release = await _updates.CheckLatestAsync(cancellation.Token);
+            if (generation != _updateCheckGeneration || cancellation.IsCancellationRequested)
             {
-                case UpdateCheckState.Current:
-                    UpdateState = UpdateCheckState.Current;
-                    UpdateStatus = check.Detail;
-                    ClearUpdateError();
-                    if (previousCheck?.State != UpdateCheckState.Current)
-                    {
-                        AddActivity(ActivityTone.Success, "已是最新版");
-                    }
-                    break;
-                case UpdateCheckState.Available:
-                    UpdateState = UpdateCheckState.Available;
-                    UpdateStatus = check.Detail;
-                    ClearUpdateError();
-                    if (previousCheck?.State != UpdateCheckState.Available ||
-                        !string.Equals(previousCheck.LatestVersion, check.LatestVersion, StringComparison.OrdinalIgnoreCase))
-                    {
-                        AddActivity(ActivityTone.Warning, $"发现官方新版本 {check.LatestVersion}");
-                    }
-                    break;
-                default:
-                    UpdateState = UpdateCheckState.Failed;
-                    UpdateStatus = check.Detail;
-                    var failureChanged = previousCheck?.State != UpdateCheckState.Failed ||
-                        !string.Equals(previousCheck.Detail, check.Detail, StringComparison.Ordinal);
-                    SetUpdateError(check.Detail, AppPaths.ManagerLogPath, writeLog: failureChanged);
-                    if (failureChanged)
-                    {
-                        AddActivity(ActivityTone.Error, check.Detail);
-                    }
-                    break;
+                return;
             }
+            release.Validate();
+            _lastRelease = release;
+            _releaseFresh = true;
+            try
+            {
+                _releaseStore.Save(release);
+            }
+            catch (Exception exception)
+            {
+                _writeLog($"无法保存发布信息缓存：{exception}");
+            }
+            PresentRelease();
+            AddActivity(IsUpdateAvailable ? ActivityTone.Warning : ActivityTone.Success, UpdateStatus);
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            // Closing the manager cancels an in-flight version check without changing service state.
+        }
+        catch (Exception exception)
+        {
+            if (generation != _updateCheckGeneration)
+            {
+                return;
+            }
+            _releaseFresh = false;
+            PresentRelease(unavailable: true);
+            _writeLog($"暂未获取最新信息：{exception}");
         }
         finally
         {
+            if (ReferenceEquals(_updateCheckCancellation, cancellation))
+            {
+                _updateCheckCancellation = null;
+            }
             _updateCheckGate.Release();
             NotifyCommandState();
         }
     }
 
+    private void PresentRelease(bool unavailable = false)
+    {
+        var current = _updates.ReadCurrentVersion();
+        CurrentVersion = string.IsNullOrWhiteSpace(current) ? "未读取" : current;
+        LatestVersion = _lastRelease?.TagName ?? "尚无更新信息";
+        LastCheckText = _lastRelease is null ? "上次成功检查：尚无记录"
+            : $"上次成功检查：{_lastRelease.CheckedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm}";
+        UpdateState = unavailable ? UpdateCheckState.Unavailable
+            : !_releaseFresh ? UpdateCheckState.Idle
+            : IsUpdateAvailable ? UpdateCheckState.Available : UpdateCheckState.Current;
+        UpdateStatus = unavailable ? "暂未获取最新信息"
+            : !_releaseFresh ? (_lastRelease is null ? "尚无更新信息" : "显示上次获取的版本信息")
+            : !OfficialRelease.IsValidTag(CurrentVersion) ? "发现官方版本，本地版本尚未确认"
+            : IsUpdateAvailable ? $"发现官方新版本 {_lastRelease!.TagName}"
+            : SemanticVersionComparer.Compare(_lastRelease!.TagName, CurrentVersion) == 0
+                ? "已是最新版" : "本地版本不低于官方最新版本";
+        OnPropertyChanged(nameof(IsUpdateAvailable));
+        OnPropertyChanged(nameof(ReleaseVersionLabel));
+        OnPropertyChanged(nameof(InstallButtonText));
+        NotifyCommandState();
+    }
+
     private async Task ApplyUpdateAsync()
     {
-        if (_latestUpdateCheck?.State != UpdateCheckState.Available ||
-            CurrentServiceState is not (ServiceState.Running or ServiceState.Stopped))
+        if (!CanApplyUpdate() || _lastRelease is not { } release)
         {
-            SetUpdateError("服务正在启动或状态异常，请先刷新状态后再更新。", AppPaths.ManagerLogPath);
             return;
         }
 
-        var message = CurrentServiceState == ServiceState.Running
-            ? "更新期间 New API 会短暂停止，并自动执行备份、校验和健康检查。是否继续？"
-            : "服务当前未运行。更新将自动执行备份、校验，完成后启动服务并进行健康检查。是否继续？";
-        var accepted = ConfirmUpdate?.Invoke(message, "确认更新") ?? false;
+        var currentVersion = _updates.ReadCurrentVersion();
+        var unknownVersion = !OfficialRelease.IsValidTag(currentVersion);
+        var source = _releaseFresh ? string.Empty : "（上次获取）";
+        var message = $"安装官方版本 {release.TagName}{source}。\n" +
+            (unknownVersion ? "无法确认本地版本，安装可能造成降级。请确认仍要安装此版本。\n" : string.Empty) +
+            (CurrentServiceState == ServiceState.Running
+                ? "更新期间 New API 会短暂停止，并自动执行备份、校验和健康检查。是否继续？"
+                : "服务当前未运行。更新将自动执行备份、校验，完成后启动服务并进行健康检查。是否继续？");
+        var accepted = false;
+        _confirmingUpdate = true;
+        NotifyCommandState();
+        try
+        {
+            accepted = ConfirmUpdate?.Invoke(message, "确认更新") ?? false;
+        }
+        finally
+        {
+            _confirmingUpdate = false;
+            NotifyCommandState();
+        }
         if (!accepted)
         {
             return;
@@ -485,11 +562,13 @@ internal sealed class MainViewModel : ObservableObject
             UpdateStatus = "正在执行官方更新";
             _lastUpdatePhase = UpdatePhase.None;
             var reporter = new Progress<UpdateProgress>(ApplyUpdateProgress);
-            var finalProgress = await _updates.RunUpdaterAsync(_latestUpdateCheck, reporter, cancellationToken);
+            var check = new UpdateCheck(UpdateCheckState.Available, currentVersion, release.TagName,
+                message, release, AllowUnknownVersion: unknownVersion);
+            var finalProgress = await _updates.RunUpdaterAsync(check, reporter, cancellationToken);
             var probe = await _service.ProbeAsync(cancellationToken);
             ApplyProbe(probe, recordTransition: false);
 
-            if (finalProgress.Succeeded && probe.State != ServiceState.Running)
+            if (finalProgress.Succeeded && finalProgress.Phase != UpdatePhase.UpToDate && probe.State != ServiceState.Running)
             {
                 SetServiceError("更新完成后，服务未通过健康检查。", AppPaths.ManagerLogPath);
                 AddActivity(ActivityTone.Error, "更新后服务健康检查失败");
@@ -681,7 +760,7 @@ internal sealed class MainViewModel : ObservableObject
         RefreshErrorPresentation();
         if (writeLog)
         {
-            WriteManagerLog(message);
+            _writeLog(message);
         }
     }
 
@@ -699,7 +778,7 @@ internal sealed class MainViewModel : ObservableObject
         RefreshErrorPresentation();
         if (writeLog)
         {
-            WriteManagerLog(message);
+            _writeLog(message);
         }
     }
 
@@ -725,7 +804,7 @@ internal sealed class MainViewModel : ObservableObject
             Activities.RemoveAt(Activities.Count - 1);
         }
 
-        WriteManagerLog(message);
+        _writeLog(message);
     }
 
     private const long ManagerLogRotationThresholdBytes = 1024 * 1024;
@@ -764,12 +843,12 @@ internal sealed class MainViewModel : ObservableObject
     private bool CanRefresh() => !IsBusy;
     private bool CanStart() => !IsBusy && !NeedsConfiguration && CurrentServiceState == ServiceState.Stopped;
     private bool CanStop() => !IsBusy && (_lastProbe?.CanStop ?? false);
-    private bool CanCheckUpdates() => !IsBusy && !NeedsConfiguration && UpdateState != UpdateCheckState.Checking;
-    private bool CanApplyUpdate() => !IsBusy && IsUpdateAvailable &&
+    private bool CanCheckUpdates() => !IsBusy && !_confirmingUpdate && !NeedsConfiguration && _updateCheckCancellation is null;
+    private bool CanApplyUpdate() => !IsBusy && !_confirmingUpdate && _updateCheckCancellation is null && IsUpdateAvailable &&
         CurrentServiceState is ServiceState.Running or ServiceState.Stopped;
     private bool CanOpenWeb() => !IsBusy && CurrentServiceState == ServiceState.Running;
     private bool CanOpenLog() => !IsBusy && HasError;
-    private bool CanOpenSettings() => !IsBusy;
+    private bool CanOpenSettings() => !IsBusy && !_confirmingUpdate;
 
     private void NotifyCommandState()
     {

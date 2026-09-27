@@ -40,6 +40,7 @@ public partial class MainWindow : Window
 
         _refreshTimer.Start();
         ApplyTraySetting();
+        await _viewModel.CheckUpdatesOnStartupAsync();
     }
 
     private async void RefreshTimer_Tick(object? sender, EventArgs eventArgs)
@@ -211,6 +212,10 @@ public partial class MainWindow : Window
         {
             await _viewModel.ApplySettingsAsync(dialog.SavedSettings);
             ApplyTraySetting();
+            if (_refreshTimer.IsEnabled)
+            {
+                await _viewModel.CheckUpdatesOnStartupAsync();
+            }
         }
     }
 }

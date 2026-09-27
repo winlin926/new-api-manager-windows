@@ -9,7 +9,7 @@ using NewApiManager.Wpf.Services;
 
 namespace NewApiManager.Verification;
 
-internal static class Program
+internal static partial class Program
 {
     private static int Main()
     {
@@ -19,6 +19,20 @@ internal static class Program
             ("managed process path policy", VerifyManagedProcessPathPolicy),
             ("external port rejection", VerifyExternalPortRejection),
             ("checksum rejection", VerifyChecksumRejection),
+            ("official release discovery", VerifyOfficialReleaseDiscovery),
+            ("release redirect validation", VerifyReleaseRedirectValidation),
+            ("release manifest validation", VerifyReleaseManifestValidation),
+            ("release network failures", VerifyReleaseNetworkFailures),
+            ("release cache persistence", VerifyReleaseCachePersistence),
+            ("fixed release and checksum rejection", VerifyFixedReleaseAndChecksumRejection),
+            ("equal and newer local versions", VerifyEqualAndNewerLocalVersions),
+            ("unknown local version requires confirmation", VerifyUnknownLocalVersionRequiresConfirmation),
+            ("resumable download", VerifyResumableDownload),
+            ("complete partial satisfies range", VerifyCompletePartialSatisfiesRange),
+            ("rejected partial restarts", VerifyRejectedPartialRestarts),
+            ("mismatched partial range is ignored", VerifyMismatchedPartialRangeIsIgnored),
+            ("full response preserves partial", VerifyFullResponsePreservesPartial),
+            ("update presentation", VerifyUpdatePresentation),
             ("rollback and database preservation", VerifyRollbackAndDatabasePreservation),
             ("database backup without existing database", VerifyDatabaseBackupWithoutDatabase),
             ("guardian policy", VerifyGuardianPolicy)

@@ -5,7 +5,7 @@ namespace NewApiManager.Wpf.Infrastructure;
 
 internal static partial class ChecksumManifest
 {
-    [GeneratedRegex(@"(?<![A-Fa-f0-9])([A-Fa-f0-9]{64})(?![A-Fa-f0-9])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A([A-Fa-f0-9]{64})[ \t]+\*?([^\r\n]+)\z", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256Pattern();
 
     public static bool TryGetSha256(string manifest, string assetName, out string checksum)
@@ -16,22 +16,22 @@ internal static partial class ChecksumManifest
         using var reader = new StringReader(manifest ?? string.Empty);
         while (reader.ReadLine() is { } line)
         {
-            if (!line.Contains(assetName, StringComparison.Ordinal))
+            var match = Sha256Pattern().Match(line);
+            if (!match.Success || !string.Equals(match.Groups[2].Value, assetName, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var match = Sha256Pattern().Match(line);
-            if (!match.Success)
+            if (checksum.Length > 0)
             {
-                continue;
+                checksum = string.Empty;
+                return false;
             }
 
             checksum = match.Groups[1].Value.ToUpperInvariant();
-            return true;
         }
 
-        return false;
+        return checksum.Length > 0;
     }
 
     public static bool IsExpectedChecksum(string expectedChecksum, string actualChecksum)

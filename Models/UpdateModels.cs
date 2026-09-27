@@ -6,6 +6,7 @@ internal enum UpdateCheckState
     Checking,
     Current,
     Available,
+    Unavailable,
     Updating,
     Failed
 }
@@ -31,7 +32,9 @@ internal sealed record UpdateCheck(
     UpdateCheckState State,
     string CurrentVersion,
     string LatestVersion,
-    string Detail);
+    string Detail,
+    OfficialRelease? Release = null,
+    bool AllowUnknownVersion = false);
 
 internal sealed record UpdateProgress(
     UpdatePhase Phase,
