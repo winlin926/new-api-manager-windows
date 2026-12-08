@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace NewApiManager.Wpf.Commands;
+namespace NewApiManager.Commands;
 
 internal sealed class AsyncRelayCommand : ICommand
 {

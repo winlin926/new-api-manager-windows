@@ -3,9 +3,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using NewApiManager.Wpf.Infrastructure;
-using NewApiManager.Wpf.Models;
-using NewApiManager.Wpf.Services;
+using NewApiManager.Infrastructure;
+using NewApiManager.Models;
+using NewApiManager.Services;
 
 namespace NewApiManager.Verification;
 
@@ -35,7 +35,12 @@ internal static partial class Program
             ("update presentation", VerifyUpdatePresentation),
             ("rollback and database preservation", VerifyRollbackAndDatabasePreservation),
             ("database backup without existing database", VerifyDatabaseBackupWithoutDatabase),
-            ("guardian policy", VerifyGuardianPolicy)
+            ("guardian policy", VerifyGuardianPolicy),
+            ("extended settings normalization and store round-trip", VerifyExtendedSettingsNormalization),
+            ("download byte progress reporting", VerifyDownloadByteProgress),
+            ("backup catalog listing and safe pruning", VerifyBackupCatalogAndPruning),
+            ("windows startup command formatting", VerifyStartupCommandFormatting),
+            ("non-locking log tail reader", VerifyLogTailReader)
         };
 
         var failures = new List<string>();

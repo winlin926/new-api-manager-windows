@@ -1,85 +1,61 @@
-﻿using System.Configuration;
-using System.Data;
 using System.Windows;
+using System.Windows.Interop;
+using NewApiManager.Infrastructure;
 
-namespace NewApiManager.Wpf;
+namespace NewApiManager;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
 public partial class App : Application
 {
-    private const string InstanceMutexName = @"Local\NewApiManager.Wpf.Instance.v1";
-    private Mutex? _instanceMutex;
-    private bool _ownsInstanceMutex;
+    private readonly SingleInstanceCoordinator _singleInstance = new();
+    private MainWindow? _mainWindow;
 
-    protected override void OnStartup(StartupEventArgs eventArgs)
+    protected override async void OnStartup(StartupEventArgs e)
     {
-        if (!TryAcquireInstanceMutex())
+        base.OnStartup(e);
+
+        if (!_singleInstance.TryAcquireOrSignalExisting(HandleExternalActivation))
         {
-            MessageBox.Show(
-                "New API 管理器已经在运行。",
-                "New API 管理器",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            Shutdown();
+            Shutdown(0);
             return;
         }
 
-        base.OnStartup(eventArgs);
+        var settings = AppPaths.Settings;
+        ThemeManager.Initialize(settings.Theme);
+        WindowsStartupManager.Sync(settings.LaunchAtStartup, settings.StartMinimized);
+
+        var startMinimized = e.Args.Any(arg =>
+            string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
+
+        _mainWindow = new MainWindow();
+        MainWindow = _mainWindow;
+
+        // Ensure HWND exists before showing so DWM attributes and hidden tray startup both work reliably.
+        _ = new WindowInteropHelper(_mainWindow).EnsureHandle();
+        ThemeManager.ApplyToWindow(_mainWindow);
+
+        if (!startMinimized)
+        {
+            _mainWindow.Show();
+        }
+
+        await _mainWindow.InitializeBackendAsync(startMinimized);
     }
 
-    private bool TryAcquireInstanceMutex()
+    protected override void OnExit(ExitEventArgs e)
     {
-        Mutex? mutex;
-        var createdNew = false;
-        try
-        {
-            mutex = Mutex.OpenExisting(InstanceMutexName);
-        }
-        catch (WaitHandleCannotBeOpenedException)
-        {
-            mutex = new Mutex(true, InstanceMutexName, out createdNew);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Held by another user session or an elevated process; treat it as a running instance.
-            return false;
-        }
-
-        if (!createdNew)
-        {
-            var acquired = false;
-            try
-            {
-                acquired = mutex.WaitOne(TimeSpan.Zero);
-            }
-            catch (AbandonedMutexException)
-            {
-                // A previous instance crashed without releasing the mutex; take over ownership.
-                acquired = true;
-            }
-
-            if (!acquired)
-            {
-                mutex.Dispose();
-                return false;
-            }
-        }
-
-        _instanceMutex = mutex;
-        _ownsInstanceMutex = true;
-        return true;
+        ThemeManager.Shutdown();
+        _singleInstance.Dispose();
+        base.OnExit(e);
     }
 
-    protected override void OnExit(ExitEventArgs eventArgs)
+    private void HandleExternalActivation()
     {
-        if (_ownsInstanceMutex && _instanceMutex is not null)
+        var dispatcher = Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.HasShutdownStarted)
         {
-            _instanceMutex.ReleaseMutex();
+            return;
         }
 
-        _instanceMutex?.Dispose();
-        base.OnExit(eventArgs);
+        dispatcher.BeginInvoke(() => _mainWindow?.RestoreFromTray());
     }
 }

@@ -1,10 +1,10 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using NewApiManager.Wpf.Infrastructure;
-using NewApiManager.Wpf.Models;
-using NewApiManager.Wpf.Services;
-using NewApiManager.Wpf.ViewModels;
+using NewApiManager.Infrastructure;
+using NewApiManager.Models;
+using NewApiManager.Services;
+using NewApiManager.ViewModels;
 
 namespace NewApiManager.Verification;
 

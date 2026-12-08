@@ -1,6 +1,6 @@
-using NewApiManager.Wpf.Models;
+using NewApiManager.Models;
 
-namespace NewApiManager.Wpf.Infrastructure;
+namespace NewApiManager.Infrastructure;
 
 internal static class GuardianPolicy
 {

@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace NewApiManager.Wpf.Models;
+namespace NewApiManager.Models;
 
 internal sealed record OfficialRelease(
     string TagName,

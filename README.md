@@ -1,89 +1,130 @@
 # New API 管理器（Windows）
 
-<img src="Assets/new-api-manager-icon.png" width="96" alt="New API 管理器图标">
+<p>
+  <img src="Assets/new-api-manager-icon.png" width="84" alt="New API 管理器图标">
+</p>
 
-`New API 管理器`是一个 Windows 本地桌面工具，用来管理你**已经单独安装好的** [New API](https://github.com/QuantumNous/new-api) 服务。它不是 New API 本体，也不替代上游项目；它把日常需要在终端里完成的启动、查看状态、打开网页、停止服务和检查更新，集中到一个 WPF 窗口中。
+一个面向 Windows 10 / 11 的本地桌面管理工具，用来维护你**已经单独安装好的** [New API](https://github.com/QuantumNous/new-api)（`new-api.exe`）服务。
 
-如果你的电脑上已经有包含 `new-api.exe` 的目录，希望把它作为本地服务长期运行，这个项目就是为这类场景准备的。
+它不是 New API 本体，也不替代上游项目；只把日常需要在终端里反复执行的启动、停止、重启、健康检查、查看日志、打开管理网页以及官方版本升级，收敛进一个干净、克制的原生单文件桌面窗口里。
 
-![New API 管理器主界面，展示服务状态、版本更新和最近活动](Assets/new-api-manager-main-window-v1.1.0.png)
+![New API 管理器主界面](Assets/new-api-manager-main-window-v2.0.0.png)
 
-> 非官方关联项目。本仓库与 New API 上游项目没有隶属、授权或支持关系；`MIT` 只覆盖这里的管理器原创源码，New API 仍按照上游的 `AGPL-3.0` 许可证单独分发。
+> **非官方关联说明**：本仓库与 New API 上游项目无隶属、授权或官方支持关系。仓库内的 [MIT 许可证](LICENSE) 仅覆盖本管理器的原创源码；New API 本体仍由上游按 [`AGPL-3.0`](https://github.com/QuantumNous/new-api/blob/main/LICENSE) 独立分发。
 
-## 它解决什么问题
+---
 
-New API 在 Windows 上可以直接运行，但日常维护通常仍要记住服务目录、端口、启动命令、浏览器地址和更新步骤。这个管理器围绕一个本地 `new-api.exe` 实例提供固定的操作入口：
+## 功能特性
 
-- **启动服务**：从你选定的 New API 安装目录启动 `new-api.exe`。
-- **查看状态**：检查服务是否已在设定端口正常响应。
-- **打开管理网页**：服务可用后直接打开本机网页，不需要手动拼地址。
-- **安全停止**：只处理路径与当前配置完全一致的服务进程，避免误结束其他程序。
-- **检查并安装更新**：从 New API 官方 Release 获取 Windows x64 更新，完成校验后再替换本地程序。
-- **守护模式**（默认开启，可在设置中关闭）：管理器运行期间每 5 秒检测服务状态，发现服务进程意外退出时自动拉起并记录活动；主动停止和更新期间不会触发。管理器关闭后没有任何后台行为。
-- **系统托盘**（默认关闭，可在设置中开启）：开启后点关闭窗口会隐藏到托盘而不是退出，左键单击或双击托盘图标恢复窗口，右键菜单可直接启动/停止服务、打开网页或真正退出。
+- **安全启停与一键重启**
+  - 启动前检查端口占用与同名进程；停止、重启和更新时**严格校验进程完整路径**，只操作当前配置目录下的唯一 `new-api.exe` 实例，绝不误杀外部同名进程。
+  - 服务运行期间每 5 秒通过 `127.0.0.1` 静默执行 HTTP 健康检查，实时显示进程 `PID`、运行时长与内存占用。
+- **守护与自动化**
+  - **崩溃自动重启**（默认开启）：管理器运行期间若检测到受管服务意外退出，自动重新拉起并记录动态；主动停止与更新期间不会误触发。
+  - **自动运行与开机自启**：支持打开管理器时自动启动服务，支持写入当前用户 Windows 启动项（无需管理员权限），并可配合 `--minimized` 参数开机静默驻留系统托盘。
+- **官方版本更新与自动回滚**
+  - 直接通过 `QuantumNous/new-api` 官方 Release 页面与 `checksums-windows.txt` 校验清单获取 Windows x64 版本（不依赖易受限流的匿名 GitHub REST API），支持断点续传并实时显示下载进度与速率。
+  - 下载文件通过 **SHA-256** 校验后才会停服替换；替换前自动备份旧版 `new-api.exe`、版本标记以及本地 SQLite 数据库（`one-api.db` 及 `-wal` / `-shm` / `-journal`）。
+  - 若新版本启动失败或未通过健康检查，自动还原旧版程序与数据库；若失败的新版本已改动数据库文件，会额外保留 `.migrated.db` 副本以便人工恢复。
+  - 内置历史备份列表与一键清理（保留最近 2 份常规备份，始终保护含迁移快照的恢复备份）。
+- **内置日志查看**
+  - 采用共享读写模式（`FileShare.ReadWrite`）无锁读取日志尾部，支持切换查看 **New API 服务日志**（可在设置中开启自动传入 `--log-dir logs`）与 **管理器日志**，提供关键字过滤、复制与一键打开目录。
+- **轻量原生桌面体验**
+  - 基于 **.NET 10 WPF** 构建，**零第三方 NuGet 依赖**，发布产物仅单个 `NewApiManager.exe`。
+  - 支持 **跟随系统 / 浅色 / 深色** 外观实时切换、Windows 11 原生圆角与 `PerMonitorV2` 高分屏缩放；支持最小化到系统托盘及深浅色托盘快捷菜单，重复双击程序时自动唤醒已运行窗口。
 
-## 适合的使用场景
+---
 
-### 在个人 Windows 电脑上运行 New API
+## 快速使用
 
-你已经下载并配置好了 New API，只是不想每次开终端、切目录再执行程序。打开管理器后，选择一次 `new-api.exe` 所在目录，之后可从桌面窗口启动服务并打开 `http://localhost:端口/`。
+1. 先按 [New API 官方文档](https://github.com/QuantumNous/new-api) 下载并配置好 Windows 版服务，确保目录内存在 `new-api.exe`。
+2. 运行 `NewApiManager.exe`（可放在任意位置，也可直接放到 `new-api.exe` 同级目录）。首次未检测到同目录的 `new-api.exe` 时，会自动进入 **设置** 页。
+3. 在 **设置** 页选择包含 `new-api.exe` 的安装目录、确认服务端口（默认 `3000`），按需填写仅供拉取 GitHub Release 使用的 HTTP/HTTPS 代理，并开启所需的自动化或托盘选项。
+4. 回到 **概览** 页点击 **启动服务**，健康检查通过后点击 **打开网页** 即可访问 `http://localhost:端口/`。
 
-### 把 New API 当作日常本地服务维护
+---
 
-服务需要经常启动、确认是否还活着，或在使用完后正常停止。管理器会用 `127.0.0.1` 做内部健康检查，同时使用 `localhost` 打开浏览器页面，避免把本地访问流程分散到多个命令里。
+## 本地文件与数据位置
 
-### 希望更新时有明确的保护措施
+管理器不会修改系统环境变量，也不会读取、分析或上传你的 API Key、账户信息与业务数据。相关文件位置如下：
 
-更新不是直接覆盖文件：管理器先读取 New API 官方 Release 的 Windows x64 资产和 SHA-256 校验清单，校验通过后才替换。它只备份和处理 `new-api.exe` 及版本标记；数据库、日志、密钥和账户信息不属于更新范围。替换、启动或健康检查失败时，会恢复旧二进制和版本标记。
+| 用途 | 路径 |
+| :--- | :--- |
+| 管理器配置文件 | `%LOCALAPPDATA%\NewApiManager\settings.json` |
+| 管理器运行日志 | `%LOCALAPPDATA%\NewApiManager\new-api-manager.log`（超 1 MB 自动轮转） |
+| 官方版本信息缓存 | `%LOCALAPPDATA%\NewApiManager\official-release.json` |
+| 服务运行日志（开启后） | `<New API 安装目录>\logs\*.log` |
+| 版本标记与更新备份 | `<New API 安装目录>\new-api.version`、`<New API 安装目录>\versions\new-api-manager-backups\` |
 
-## 日常使用
-
-1. 先按 [New API 官方说明](https://github.com/QuantumNous/new-api) 单独安装并配置服务，确保目录中存在 `new-api.exe`。
-2. 构建或运行本管理器。第一次找不到同目录的 `new-api.exe` 时，会自动打开设置窗口。
-3. 选择**包含 `new-api.exe` 的目录**，确认服务端口。默认端口是 `3000`；网络受限时可选择填写仅供检查官方 Release 使用的代理地址。「行为选项」里可以选择开启系统托盘常驻，以及是否在服务意外退出时自动拉起（默认开启）。
-4. 在主窗口启动服务，确认状态后点击打开网页；需要结束服务时使用停止按钮，需要升级时先检查更新再执行更新。
-
-管理器的设置仅保存在当前 Windows 用户的 `%LOCALAPPDATA%\NewApiManager\settings.json`，不会写入系统环境变量或修改 New API 的数据库配置。
-
-## 使用边界
-
-这个仓库只提供管理器源码，不包含以下内容：
-
-- New API 上游源码或 `new-api.exe` 二进制。
-- Windows 管理器 EXE、PDB、发布包或安装器。
-- 数据库、日志、截图、本机配置、API Key、账号信息或环境文件。
-
-它面向 Windows x64 的本地 `new-api.exe` 服务，不管理 Docker、远程服务器或其他来源的同名进程。端口由外部程序占用、进程路径无法确认或出现多个匹配进程时，停止和更新操作会拒绝继续。
+---
 
 ## 从源码构建
 
-需要 Windows x64 和 .NET 10 SDK，并确保 `dotnet` 可从 `PATH` 调用。在仓库根目录执行：
+环境要求：Windows 10 / 11 x64，已安装 **.NET 10 SDK** 且 `dotnet` 在 `PATH` 中可用。
+
+在仓库根目录执行：
 
 ```powershell
 pwsh -NoProfile -File .\build.ps1
 ```
 
-默认发布到 `publish`。可指定输出目录，或显式复制到部署目录：
+默认会在 `publish\NewApiManager.exe` 生成**自包含单文件可执行程序**（无需目标机器额外安装 .NET 运行时，无多余 DLL 或语言包目录）。
+
+可选参数：
 
 ```powershell
-pwsh -NoProfile -File .\build.ps1 -OutputPath D:\package\new-api-manager
+# 指定发布输出目录
+pwsh -NoProfile -File .\build.ps1 -OutputPath D:\package
+
+# 构建完成后直接将 NewApiManager.exe 复制到你的 New API 目录
 pwsh -NoProfile -File .\build.ps1 -DeploymentDirectory D:\NewAPI
+
+# 若 dotnet 不在 PATH 中，可显式指定 SDK 路径
+pwsh -NoProfile -File .\build.ps1 -Dotnet "C:\Program Files\dotnet\dotnet.exe"
 ```
 
-构建脚本不包含个人目录、固定代理或固定部署路径；若 SDK 不在 `PATH`，可传入 `-Dotnet C:\path\to\dotnet.exe`。
+---
 
-## 验证
+## 自动化验证
+
+修改代码或提交前可运行内置验证集：
 
 ```powershell
 pwsh -NoProfile -File .\verify.ps1
 ```
 
-验证程序覆盖设置处理、受管进程的精确路径识别、外部进程拒绝、校验和失败、更新失败回滚，以及数据库文件不被更新事务修改。
+共包含 **26 项自动化检查**，覆盖配置归一化与原子写入、受管进程精确路径策略、外部端口占用拒绝、官方 Release 重定向白名单与清单 SHA-256 校验、HTTP 断点续传与下载进度统计、更新失败自动回滚与迁移数据库保留、历史备份安全清理、开机自启命令生成、活动日志文件无锁尾读以及守护重启冷却策略。
 
-## 项目关系与许可证
+---
 
-- 上游服务：[`QuantumNous/new-api`](https://github.com/QuantumNous/new-api)
-- 上游许可证：[`AGPL-3.0`](https://github.com/QuantumNous/new-api/blob/main/LICENSE)
-- 本管理器许可证：[MIT](LICENSE)
+## 目录结构
 
-使用 New API 前，请自行阅读并遵守上游项目的安装说明、许可证和适用法律。
+```text
+├── Assets/                  # 应用图标（PNG / 多尺寸 ICO）与界面截图
+├── Commands/                # ICommand / 异步命令实现
+├── Converters/              # XAML 值转换器
+├── Infrastructure/          # 路径、原子配置、单实例唤醒、主题、开机自启、备份与事务工具
+├── Models/                  # 状态探测、更新进度、备份与配置数据模型
+├── Services/                # 受管进程控制、官方更新下载校验、无锁日志读取服务
+├── Themes/                  # 浅色 / 深色设计令牌与自定义 WPF 控件样式
+├── ViewModels/              # 主界面状态编排与命令逻辑
+├── Views/                   # 概览、日志、更新、设置四个模块化视图
+├── tests/                   # 自动化回归与安全边界验证程序
+├── build.ps1                # 单文件自包含发布脚本
+└── verify.ps1               # 自动化验证入口脚本
+```
+
+---
+
+## 使用边界
+
+- 本仓库**仅包含管理器源码**，不包含或分发 `new-api.exe`、上游源码、预编译二进制安装包、数据库、日志、`.env` 或任何密钥配置。
+- 仅面向本机单个 `new-api.exe` 进程管理，不管理 Docker 容器、WSL、远程服务器或多实例集群。
+- 当配置端口已被其他程序监听、系统中存在无法核实路径的同名进程、或检测到多个匹配的受管进程时，所有破坏性操作（停止、重启、更新）均会安全中止并提示原因。
+
+---
+
+## 许可证
+
+- 上游项目：[`QuantumNous/new-api`](https://github.com/QuantumNous/new-api)（`AGPL-3.0`）
+- 本管理器源码：[MIT License](LICENSE)（另见 [NOTICE](NOTICE) 与 [SECURITY.md](SECURITY.md)）

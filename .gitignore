@@ -14,6 +14,7 @@ TestResults/
 # IDE and local tooling
 .vs/
 .vscode/
+.agents/
 *.user
 *.suo
 *.userosscache

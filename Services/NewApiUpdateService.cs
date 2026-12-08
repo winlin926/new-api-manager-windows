@@ -5,10 +5,10 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
-using NewApiManager.Wpf.Infrastructure;
-using NewApiManager.Wpf.Models;
+using NewApiManager.Infrastructure;
+using NewApiManager.Models;
 
-namespace NewApiManager.Wpf.Services;
+namespace NewApiManager.Services;
 
 internal sealed class NewApiUpdateService
 {
@@ -142,10 +142,50 @@ internal sealed class NewApiUpdateService
                 {
                     Phase = UpdatePhase.Downloading,
                     StatusText = $"正在下载官方版本 {release.TagName}",
-                    LatestVersion = release.TagName
+                    LatestVersion = release.TagName,
+                    DownloadedBytes = 0,
+                    TotalBytes = null,
+                    BytesPerSecond = 0
                 });
             using var client = _clientFactory();
-            await DownloadToPartialAsync(client, release.DownloadUrl, partialPath, release.Sha256, cancellationToken).ConfigureAwait(false);
+            var downloadClock = Stopwatch.StartNew();
+            var lastReportedMs = -1000L;
+            var sessionStartBytes = -1L;
+            await DownloadToPartialAsync(
+                client,
+                release.DownloadUrl,
+                partialPath,
+                release.Sha256,
+                (downloaded, total, forceReport) =>
+                {
+                    if (sessionStartBytes < 0 || downloaded < sessionStartBytes)
+                    {
+                        sessionStartBytes = downloaded;
+                        downloadClock.Restart();
+                    }
+
+                    var elapsedMs = downloadClock.ElapsedMilliseconds;
+                    if (!forceReport && elapsedMs - lastReportedMs < 100)
+                    {
+                        return;
+                    }
+
+                    lastReportedMs = elapsedMs;
+                    var elapsedSeconds = Math.Max(0.05, downloadClock.Elapsed.TotalSeconds);
+                    var bytesPerSecond = Math.Max(0, (downloaded - sessionStartBytes) / elapsedSeconds);
+                    progress = Report(
+                        progressReporter,
+                        progress with
+                        {
+                            Phase = UpdatePhase.Downloading,
+                            StatusText = $"正在下载官方版本 {release.TagName}",
+                            LatestVersion = release.TagName,
+                            DownloadedBytes = downloaded,
+                            TotalBytes = total,
+                            BytesPerSecond = bytesPerSecond
+                        });
+                },
+                cancellationToken).ConfigureAwait(false);
 
             progress = Report(
                 progressReporter,
@@ -459,6 +499,7 @@ internal sealed class NewApiUpdateService
         Uri url,
         string partialPath,
         string expectedSha256,
+        Action<long, long?, bool>? onProgress,
         CancellationToken cancellationToken)
     {
         var incomingPath = partialPath + ".incoming";
@@ -474,7 +515,7 @@ internal sealed class NewApiUpdateService
         {
             try
             {
-                await DownloadAttemptAsync(client, url, partialPath, expectedSha256, overall.Token).ConfigureAwait(false);
+                await DownloadAttemptAsync(client, url, partialPath, expectedSha256, onProgress, overall.Token).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || overall.IsCancellationRequested)
@@ -495,6 +536,7 @@ internal sealed class NewApiUpdateService
         Uri url,
         string partialPath,
         string expectedSha256,
+        Action<long, long?, bool>? onProgress,
         CancellationToken cancellationToken)
     {
         var existingLength = File.Exists(partialPath) ? new FileInfo(partialPath).Length : 0;
@@ -510,9 +552,10 @@ internal sealed class NewApiUpdateService
         {
             var unsatisfied = response.Content?.Headers.ContentRange;
             if (existingLength > 0 &&
-                unsatisfied is { HasRange: false, HasLength: true, Length: var total } &&
+                unsatisfied is { HasRange: false, HasLength: true, Length: long total } &&
                 total == existingLength)
             {
+                onProgress?.Invoke(total, total, true);
                 return;
             }
 
@@ -527,18 +570,33 @@ internal sealed class NewApiUpdateService
 
         if (response.StatusCode == HttpStatusCode.OK)
         {
+            var contentLength = response.Content.Headers.ContentLength;
             if (existingLength == 0)
             {
-                await WriteResponseAsync(response, partialPath, FileMode.Create, response.Content.Headers.ContentLength, cancellationToken)
-                    .ConfigureAwait(false);
+                await WriteResponseAsync(
+                    response,
+                    partialPath,
+                    FileMode.Create,
+                    contentLength,
+                    baseOffset: 0,
+                    totalLength: contentLength,
+                    onProgress,
+                    cancellationToken).ConfigureAwait(false);
                 return;
             }
 
             var incomingPath = partialPath + ".incoming";
             try
             {
-                await WriteResponseAsync(response, incomingPath, FileMode.Create, response.Content.Headers.ContentLength, cancellationToken)
-                    .ConfigureAwait(false);
+                await WriteResponseAsync(
+                    response,
+                    incomingPath,
+                    FileMode.Create,
+                    contentLength,
+                    baseOffset: 0,
+                    totalLength: contentLength,
+                    onProgress,
+                    cancellationToken).ConfigureAwait(false);
                 var actualChecksum = await ComputeSha256Async(incomingPath, cancellationToken).ConfigureAwait(false);
                 if (!ChecksumManifest.IsExpectedChecksum(expectedSha256, actualChecksum))
                 {
@@ -569,11 +627,15 @@ internal sealed class NewApiUpdateService
                 throw new IOException("续传范围与已下载内容不一致。");
             }
 
+            var totalLength = range.HasLength ? range.Length : end + 1;
             await WriteResponseAsync(
                 response,
                 partialPath,
                 existingLength > 0 ? FileMode.Append : FileMode.Create,
                 end - start + 1,
+                baseOffset: existingLength,
+                totalLength: totalLength,
+                onProgress,
                 cancellationToken).ConfigureAwait(false);
             if (range.HasLength && new FileInfo(partialPath).Length != range.Length)
             {
@@ -591,6 +653,9 @@ internal sealed class NewApiUpdateService
         string destinationPath,
         FileMode mode,
         long? expectedLength,
+        long baseOffset,
+        long? totalLength,
+        Action<long, long?, bool>? onProgress,
         CancellationToken cancellationToken)
     {
         await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -603,6 +668,7 @@ internal sealed class NewApiUpdateService
             useAsync: true);
         var buffer = new byte[1024 * 128];
         long written = 0;
+        onProgress?.Invoke(baseOffset, totalLength, true);
         while (expectedLength is null || written < expectedLength.Value)
         {
             var read = await ReadWithStallAsync(source, buffer, cancellationToken).ConfigureAwait(false);
@@ -616,12 +682,15 @@ internal sealed class NewApiUpdateService
                 : read;
             await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
             written += count;
+            onProgress?.Invoke(baseOffset + written, totalLength, false);
         }
 
         if (expectedLength is long required && written != required)
         {
             throw new IOException("下载在文件完成前结束。");
         }
+
+        onProgress?.Invoke(baseOffset + written, totalLength ?? (baseOffset + written), true);
     }
 
     private static async Task<int> ReadWithStallAsync(Stream source, byte[] buffer, CancellationToken cancellationToken)

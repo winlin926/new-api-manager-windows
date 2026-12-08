@@ -7,6 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\NewApiManager.Wpf.csproj" />
+    <ProjectReference Include="..\..\NewApiManager.csproj" />
   </ItemGroup>
 </Project>

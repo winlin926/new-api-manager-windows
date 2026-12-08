@@ -1,4 +1,4 @@
-namespace NewApiManager.Wpf.Models;
+namespace NewApiManager.Models;
 
 internal enum ServiceState
 {
@@ -19,7 +19,9 @@ internal sealed record ServiceProbe(
     bool HttpRequestCompleted,
     bool HttpHealthy,
     int? HttpStatusCode,
-    string? ErrorMessage)
+    string? ErrorMessage,
+    DateTimeOffset? ProcessStartedAt = null,
+    long? WorkingSetBytes = null)
 {
     public bool CanStop => ProcessCheckSucceeded && ManagedProcessCount == 1 && ManagedProcessId.HasValue;
 }

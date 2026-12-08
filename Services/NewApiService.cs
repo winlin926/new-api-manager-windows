@@ -2,10 +2,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Net.NetworkInformation;
-using NewApiManager.Wpf.Infrastructure;
-using NewApiManager.Wpf.Models;
+using NewApiManager.Infrastructure;
+using NewApiManager.Models;
 
-namespace NewApiManager.Wpf.Services;
+namespace NewApiManager.Services;
 
 internal sealed class NewApiService : IDisposable
 {
@@ -51,7 +51,9 @@ internal sealed class NewApiService : IDisposable
             httpInspection.Completed,
             httpInspection.Healthy,
             httpInspection.StatusCode,
-            error);
+            error,
+            processInspection.ProcessStartedAt,
+            processInspection.WorkingSetBytes);
     }
 
     public Task<OperationResult> StartAsync(CancellationToken cancellationToken)
@@ -62,6 +64,11 @@ internal sealed class NewApiService : IDisposable
     public Task<OperationResult> StopAsync(CancellationToken cancellationToken)
     {
         return Task.Run(() => StopCore(cancellationToken), cancellationToken);
+    }
+
+    public Task<OperationResult> RestartAsync(CancellationToken cancellationToken)
+    {
+        return Task.Run(() => RestartCore(cancellationToken), cancellationToken);
     }
 
     public async Task<OperationResult> WaitForStateAsync(
@@ -114,43 +121,7 @@ internal sealed class NewApiService : IDisposable
                 return new OperationResult(false, "另一项服务操作正在进行，请稍后重试。");
             }
 
-            var probe = ProbeAsync(cancellationToken).GetAwaiter().GetResult();
-            if (!probe.ProcessCheckSucceeded)
-            {
-                return new OperationResult(false, probe.ErrorMessage ?? "无法安全验证现有服务进程。", probe);
-            }
-
-            if (probe.ManagedProcessCount > 1)
-            {
-                return new OperationResult(false, "发现多个受管 New API 进程，已拒绝启动操作。", probe);
-            }
-
-            if (probe.ManagedProcessCount == 1)
-            {
-                return new OperationResult(false, "受管 New API 服务已经在运行。", probe);
-            }
-
-            if (probe.PortListening)
-            {
-                return new OperationResult(false, $"端口 {AppPaths.ServicePort} 已被其他程序占用。", probe);
-            }
-
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = AppPaths.ServiceExecutablePath,
-                WorkingDirectory = AppPaths.Root,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
-
-            if (process is null)
-            {
-                return new OperationResult(false, "无法启动 new-api.exe。", probe);
-            }
-
-            return WaitForStateAsync(ServiceState.Running, TimeSpan.FromSeconds(30), cancellationToken)
-                .GetAwaiter()
-                .GetResult();
+            return StartWithoutLock(cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -181,38 +152,7 @@ internal sealed class NewApiService : IDisposable
                 return new OperationResult(false, "另一项服务操作正在进行，请稍后重试。");
             }
 
-            var probe = ProbeAsync(cancellationToken).GetAwaiter().GetResult();
-            if (!probe.ProcessCheckSucceeded)
-            {
-                return new OperationResult(false, probe.ErrorMessage ?? "无法安全验证现有服务进程。", probe);
-            }
-
-            if (probe.ManagedProcessCount > 1)
-            {
-                return new OperationResult(false, "发现多个受管 New API 进程，已拒绝停止操作。", probe);
-            }
-
-            if (!probe.ManagedProcessId.HasValue)
-            {
-                return new OperationResult(false, "受管 New API 服务当前未运行。", probe);
-            }
-
-            using var process = Process.GetProcessById(probe.ManagedProcessId.Value);
-            var imagePath = process.MainModule?.FileName;
-            if (!AppPaths.PathsEqual(imagePath, AppPaths.ServiceExecutablePath))
-            {
-                return new OperationResult(false, "进程路径在停止前发生变化，已拒绝操作。", probe);
-            }
-
-            process.Kill(entireProcessTree: true);
-            if (!process.WaitForExit(15_000))
-            {
-                return new OperationResult(false, "受管 New API 进程未在 15 秒内退出。", probe);
-            }
-
-            return WaitForStateAsync(ServiceState.Stopped, TimeSpan.FromSeconds(15), cancellationToken)
-                .GetAwaiter()
-                .GetResult();
+            return StopWithoutLock(cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -235,6 +175,146 @@ internal sealed class NewApiService : IDisposable
         }
     }
 
+    private OperationResult RestartCore(CancellationToken cancellationToken)
+    {
+        if (!AppPaths.IsConfigured)
+        {
+            return new OperationResult(false, "找不到 new-api.exe。请先在设置中选择 New API 安装目录。");
+        }
+
+        using var mutex = new Mutex(false, AppPaths.ServiceMutexName);
+        var lockTaken = false;
+        try
+        {
+            lockTaken = TryTakeMutex(mutex);
+            if (!lockTaken)
+            {
+                return new OperationResult(false, "另一项服务操作正在进行，请稍后重试。");
+            }
+
+            var probe = ProbeAsync(cancellationToken).GetAwaiter().GetResult();
+            if (!probe.ProcessCheckSucceeded)
+            {
+                return new OperationResult(false, probe.ErrorMessage ?? "无法安全验证现有服务进程。", probe);
+            }
+
+            if (probe.ManagedProcessCount > 1)
+            {
+                return new OperationResult(false, "发现多个受管 New API 进程，已拒绝重启操作。", probe);
+            }
+
+            if (probe.ManagedProcessId.HasValue)
+            {
+                var stopResult = StopWithoutLock(cancellationToken);
+                if (!stopResult.Succeeded)
+                {
+                    return new OperationResult(false, $"重启前无法停止服务：{stopResult.Message}", stopResult.Probe);
+                }
+            }
+
+            return StartWithoutLock(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            return new OperationResult(false, $"无法重启服务：{exception.Message}");
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                mutex.ReleaseMutex();
+            }
+        }
+    }
+
+    private OperationResult StartWithoutLock(CancellationToken cancellationToken)
+    {
+        var probe = ProbeAsync(cancellationToken).GetAwaiter().GetResult();
+        if (!probe.ProcessCheckSucceeded)
+        {
+            return new OperationResult(false, probe.ErrorMessage ?? "无法安全验证现有服务进程。", probe);
+        }
+
+        if (probe.ManagedProcessCount > 1)
+        {
+            return new OperationResult(false, "发现多个受管 New API 进程，已拒绝启动操作。", probe);
+        }
+
+        if (probe.ManagedProcessCount == 1)
+        {
+            return new OperationResult(false, "受管 New API 服务已经在运行。", probe);
+        }
+
+        if (probe.PortListening)
+        {
+            return new OperationResult(false, $"端口 {AppPaths.ServicePort} 已被其他程序占用。", probe);
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = AppPaths.ServiceExecutablePath,
+            WorkingDirectory = AppPaths.Root,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        if (AppPaths.Settings.EnableServiceFileLog)
+        {
+            Directory.CreateDirectory(AppPaths.ServiceLogDirectory);
+            startInfo.Arguments = "--log-dir logs";
+        }
+
+        using var process = Process.Start(startInfo);
+        if (process is null)
+        {
+            return new OperationResult(false, "无法启动 new-api.exe。", probe);
+        }
+
+        return WaitForStateAsync(ServiceState.Running, TimeSpan.FromSeconds(30), cancellationToken)
+            .GetAwaiter()
+            .GetResult();
+    }
+
+    private OperationResult StopWithoutLock(CancellationToken cancellationToken)
+    {
+        var probe = ProbeAsync(cancellationToken).GetAwaiter().GetResult();
+        if (!probe.ProcessCheckSucceeded)
+        {
+            return new OperationResult(false, probe.ErrorMessage ?? "无法安全验证现有服务进程。", probe);
+        }
+
+        if (probe.ManagedProcessCount > 1)
+        {
+            return new OperationResult(false, "发现多个受管 New API 进程，已拒绝停止操作。", probe);
+        }
+
+        if (!probe.ManagedProcessId.HasValue)
+        {
+            return new OperationResult(false, "受管 New API 服务当前未运行。", probe);
+        }
+
+        using var process = Process.GetProcessById(probe.ManagedProcessId.Value);
+        var imagePath = process.MainModule?.FileName;
+        if (!AppPaths.PathsEqual(imagePath, AppPaths.ServiceExecutablePath))
+        {
+            return new OperationResult(false, "进程路径在停止前发生变化，已拒绝操作。", probe);
+        }
+
+        process.Kill(entireProcessTree: true);
+        if (!process.WaitForExit(15_000))
+        {
+            return new OperationResult(false, "受管 New API 进程未在 15 秒内退出。", probe);
+        }
+
+        return WaitForStateAsync(ServiceState.Stopped, TimeSpan.FromSeconds(15), cancellationToken)
+            .GetAwaiter()
+            .GetResult();
+    }
+
     private static bool TryTakeMutex(Mutex mutex)
     {
         try
@@ -253,6 +333,8 @@ internal sealed class NewApiService : IDisposable
         var foreignCount = 0;
         var succeeded = true;
         int? managedProcessId = null;
+        DateTimeOffset? startedAt = null;
+        long? workingSetBytes = null;
 
         foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppPaths.ServiceExecutablePath)))
         {
@@ -262,7 +344,19 @@ internal sealed class NewApiService : IDisposable
                 if (AppPaths.PathsEqual(imagePath, AppPaths.ServiceExecutablePath))
                 {
                     managedCount++;
-                    managedProcessId ??= process.Id;
+                    if (!managedProcessId.HasValue)
+                    {
+                        managedProcessId = process.Id;
+                        try
+                        {
+                            startedAt = process.StartTime;
+                            workingSetBytes = process.WorkingSet64;
+                        }
+                        catch
+                        {
+                            // Metrics are best-effort and must not fail state probing.
+                        }
+                    }
                 }
                 else
                 {
@@ -281,7 +375,7 @@ internal sealed class NewApiService : IDisposable
             }
         }
 
-        return new ProcessInspection(succeeded, managedCount, managedProcessId, foreignCount);
+        return new ProcessInspection(succeeded, managedCount, managedProcessId, foreignCount, startedAt, workingSetBytes);
     }
 
     private static PortInspection InspectPort()
@@ -394,7 +488,9 @@ internal sealed class NewApiService : IDisposable
         bool Succeeded,
         int ManagedCount,
         int? ManagedProcessId,
-        int ForeignCount);
+        int ForeignCount,
+        DateTimeOffset? ProcessStartedAt,
+        long? WorkingSetBytes);
 
     private sealed record PortInspection(bool Succeeded, bool IsListening, string? ErrorMessage);
 

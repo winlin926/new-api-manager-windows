@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$project = Join-Path $PSScriptRoot 'NewApiManager.Wpf.csproj'
+$project = Join-Path $PSScriptRoot 'NewApiManager.csproj'
 if (-not (Test-Path -LiteralPath $project -PathType Leaf)) {
     throw "Project file was not found: $project"
 }
@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE."
 }
 
-$publishedExecutable = Join-Path $OutputPath 'NewApiManager.Wpf.exe'
+$publishedExecutable = Join-Path $OutputPath 'NewApiManager.exe'
 if (-not (Test-Path -LiteralPath $publishedExecutable -PathType Leaf)) {
     throw "The published manager executable was not found at $publishedExecutable."
 }
@@ -51,7 +51,7 @@ if (-not (Test-Path -LiteralPath $publishedExecutable -PathType Leaf)) {
 if (-not [string]::IsNullOrWhiteSpace($DeploymentDirectory)) {
     $targetDirectory = [System.IO.Path]::GetFullPath($DeploymentDirectory)
     New-Item -ItemType Directory -Path $targetDirectory -Force | Out-Null
-    $targetExecutable = Join-Path $targetDirectory 'NewApiManager.Wpf.exe'
+    $targetExecutable = Join-Path $targetDirectory 'NewApiManager.exe'
     Copy-Item -LiteralPath $publishedExecutable -Destination $targetExecutable -Force
     Write-Output "Copied manager executable to $targetExecutable"
 }

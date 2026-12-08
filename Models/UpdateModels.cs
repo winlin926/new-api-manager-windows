@@ -1,4 +1,4 @@
-namespace NewApiManager.Wpf.Models;
+namespace NewApiManager.Models;
 
 internal enum UpdateCheckState
 {
@@ -43,7 +43,10 @@ internal sealed record UpdateProgress(
     string LatestVersion,
     bool IsTerminal,
     bool Succeeded,
-    bool RolledBack)
+    bool RolledBack,
+    long DownloadedBytes = 0,
+    long? TotalBytes = null,
+    double BytesPerSecond = 0)
 {
     public static UpdateProgress Initial(UpdateCheck check) => new(
         UpdatePhase.Checking,

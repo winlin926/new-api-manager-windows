@@ -1,0 +1,241 @@
+<UserControl x:Class="NewApiManager.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="620" Margin="28,12,28,28">
+
+            <!-- Inline Error / Configuration Callout -->
+            <Border Margin="0,0,0,14"
+                    Padding="16,12"
+                    CornerRadius="10"
+                    Background="{DynamicResource CalloutErrorBgBrush}"
+                    BorderBrush="{DynamicResource CalloutErrorBorderBrush}"
+                    BorderThickness="1"
+                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Path Width="15"
+                          Height="15"
+                          Margin="0,2,10,0"
+                          VerticalAlignment="Center"
+                          Stretch="Uniform"
+                          Data="{StaticResource IconWarning}"
+                          Stroke="{DynamicResource StatusRedBrush}"
+                          StrokeThickness="1.5"
+                          StrokeLineJoin="Round"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding ErrorText}"
+                               FontSize="13.5"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <Button Content="去设置"
+                                Command="{Binding GoToSettingsCommand}"
+                                Style="{StaticResource CompactSecondaryButtonStyle}"
+                                Visibility="{Binding NeedsConfiguration, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="查看日志"
+                                Command="{Binding GoToLogsCommand}"
+                                Style="{StaticResource CompactSecondaryButtonStyle}"
+                                Visibility="{Binding NeedsConfiguration, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Hero Service Card -->
+            <Border Style="{StaticResource GroupedCardStyle}">
+                <StackPanel>
+                    <Grid Margin="20,18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <Ellipse Width="18"
+                                             Height="18"
+                                             Fill="{DynamicResource StatusGreenHaloBrush}"
+                                             Visibility="{Binding IsServiceRunning, Converter={StaticResource BoolToVisibility}}" />
+                                    <Ellipse Width="10"
+                                             Height="10"
+                                             Style="{StaticResource ServiceStatusDotStyle}" />
+                                </Grid>
+                                <TextBlock Text="{Binding ServiceStatus}" Style="{StaticResource HeroTitleStyle}" />
+                            </StackPanel>
+                            <TextBlock Margin="28,4,0,0"
+                                       Text="{Binding BusyMessage}"
+                                       Style="{StaticResource RowDescriptionStyle}"
+                                       Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="16,0,0,0">
+                            <Button Content="启动服务"
+                                    Command="{Binding StartCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Visibility="{Binding IsServiceRunning, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                            <Button Content="打开网页"
+                                    Command="{Binding OpenWebCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    Visibility="{Binding IsServiceRunning, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Content="重启"
+                                    Command="{Binding RestartCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,0,8,0"
+                                    Visibility="{Binding IsServiceRunning, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Content="停止"
+                                    Command="{Binding StopCommand}"
+                                    Style="{StaticResource DangerSubtleButtonStyle}"
+                                    Visibility="{Binding IsServiceRunning, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Runtime Metrics (Visible ONLY when running; zero dead dashes when stopped) -->
+                    <StackPanel Visibility="{Binding IsServiceRunning, Converter={StaticResource BoolToVisibility}}">
+                        <Border Style="{StaticResource FullDividerStyle}" />
+                        <Border Background="{DynamicResource CardSubtleBackgroundBrush}"
+                                CornerRadius="0,0,9,9"
+                                Padding="20,13">
+                            <UniformGrid Columns="3">
+                                <StackPanel>
+                                    <TextBlock Text="进程 PID" Style="{StaticResource MetricLabelStyle}" />
+                                    <TextBlock Margin="0,3,0,0" Text="{Binding PidDisplay}" Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="运行时长" Style="{StaticResource MetricLabelStyle}" />
+                                    <TextBlock Margin="0,3,0,0" Text="{Binding UptimeDisplay}" Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="内存占用" Style="{StaticResource MetricLabelStyle}" />
+                                    <TextBlock Margin="0,3,0,0" Text="{Binding MemoryDisplay}" Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </UniformGrid>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Single-Line Apple Info & Quick Actions Card -->
+            <Border Margin="0,16,0,0" Style="{StaticResource GroupedCardStyle}">
+                <StackPanel>
+                    <!-- Web URL Row -->
+                    <Grid MinHeight="48" Margin="18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="管理地址" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Margin="16,0,12,0"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding BrowserUrlDisplay}"
+                                   FontFamily="{StaticResource MonoFontFamily}"
+                                   Style="{StaticResource RowValueStyle}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{Binding CopyUrlFeedback}"
+                                    Command="{Binding CopyWebUrlCommand}"
+                                    Style="{StaticResource CompactSecondaryButtonStyle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource InsetDividerStyle}" />
+
+                    <!-- Install Directory Row -->
+                    <Grid MinHeight="48" Margin="18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="安装目录" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Margin="16,0,12,0"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding NewApiRootDisplay}"
+                                   ToolTip="{Binding NewApiRootDisplay}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Style="{StaticResource RowValueStyle}" />
+                        <Button Grid.Column="2"
+                                Content="打开"
+                                Command="{Binding OpenInstallFolderCommand}"
+                                Style="{StaticResource CompactSecondaryButtonStyle}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Style="{StaticResource InsetDividerStyle}" />
+
+                    <!-- Version Row -->
+                    <Grid MinHeight="48" Margin="18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="当前版本" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Margin="16,0,12,0"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding CurrentVersion}"
+                                   FontFamily="{StaticResource MonoFontFamily}"
+                                   Style="{StaticResource RowValueStyle}" />
+                        <Button Grid.Column="2"
+                                Content="检查更新"
+                                Command="{Binding GoToUpdatesCommand}"
+                                Style="{StaticResource CompactSecondaryButtonStyle}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Recent Activity -->
+            <TextBlock Margin="4,22,0,8" Text="最近动态" Style="{StaticResource SectionHeadingStyle}" />
+            <Border Style="{StaticResource GroupedCardStyle}">
+                <ItemsControl ItemsSource="{Binding Activities}" Padding="0,4">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid MinHeight="36" Margin="18,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse HorizontalAlignment="Left"
+                                         VerticalAlignment="Center"
+                                         Style="{StaticResource ActivityToneDotStyle}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Message}"
+                                           FontSize="13.5"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2"
+                                           Margin="12,0,0,0"
+                                           Text="{Binding TimeText}"
+                                           FontFamily="{StaticResource MonoFontFamily}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

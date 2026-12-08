@@ -1,0 +1,174 @@
+<UserControl x:Class="NewApiManager.Views.UpdatesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="620" Margin="28,12,28,28">
+
+            <!-- Official Release Card -->
+            <Border Style="{StaticResource GroupedCardStyle}">
+                <StackPanel>
+                    <!-- Status Header Row -->
+                    <Grid Margin="20,18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="10"
+                                     Height="10"
+                                     Margin="0,0,10,0"
+                                     VerticalAlignment="Center"
+                                     Style="{StaticResource UpdateStatusDotStyle}" />
+                            <TextBlock Text="{Binding UpdateStatus}"
+                                       FontSize="17"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                            <Button Content="检查更新"
+                                    Command="{Binding CheckUpdatesCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}" />
+                            <Button Margin="8,0,0,0"
+                                    Content="{Binding InstallButtonText}"
+                                    Command="{Binding ApplyUpdateCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Live Download / Install Progress Row -->
+                    <Border Background="{DynamicResource CardSubtleBackgroundBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="20,14"
+                            Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="{Binding UpdateStatus}"
+                                           FontSize="13.5"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock HorizontalAlignment="Right"
+                                           Text="{Binding UpdateProgressDetail}"
+                                           FontFamily="{StaticResource MonoFontFamily}"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Grid>
+                            <ProgressBar Style="{StaticResource AppleProgressBarStyle}"
+                                         IsIndeterminate="{Binding IsDownloadIndeterminate}"
+                                         Value="{Binding DownloadProgressPercent, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource InsetDividerStyle}" />
+
+                    <!-- Current Local Version Row -->
+                    <Grid MinHeight="46" Margin="18,0">
+                        <TextBlock Text="当前版本" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                        <TextBlock HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding CurrentVersion}"
+                                   FontFamily="{StaticResource MonoFontFamily}"
+                                   Style="{StaticResource RowValueStyle}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource InsetDividerStyle}" />
+
+                    <!-- Official Version Row -->
+                    <Grid MinHeight="46" Margin="18,0">
+                        <TextBlock Text="{Binding ReleaseVersionLabel}" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                        <TextBlock HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding LatestVersion}"
+                                   FontFamily="{StaticResource MonoFontFamily}"
+                                   Style="{StaticResource RowValueStyle}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Historical Backups Section -->
+            <Grid Margin="4,24,0,8">
+                <TextBlock Text="历史备份"
+                           Style="{StaticResource SectionHeadingStyle}"
+                           Margin="0"
+                           VerticalAlignment="Center" />
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="打开目录"
+                            Command="{Binding OpenBackupFolderCommand}"
+                            Style="{StaticResource CompactSecondaryButtonStyle}"
+                            Margin="0,0,6,0" />
+                    <Button Content="清理"
+                            Command="{Binding PruneBackupsCommand}"
+                            Style="{StaticResource CompactSecondaryButtonStyle}"
+                            Visibility="{Binding CanPruneBackups, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Grid>
+
+            <Border Style="{StaticResource GroupedCardStyle}">
+                <Grid>
+                    <TextBlock Margin="18,16"
+                               Text="暂无历史备份"
+                               HorizontalAlignment="Center"
+                               Style="{StaticResource RowValueStyle}"
+                               Visibility="{Binding HasBackups, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+
+                    <ItemsControl ItemsSource="{Binding Backups}"
+                                  AlternationCount="10000"
+                                  Visibility="{Binding HasBackups, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Border x:Name="TopDivider" Style="{StaticResource InsetDividerStyle}" />
+                                    <Grid MinHeight="45" Margin="18,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="84" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding VersionLabel}"
+                                                       FontFamily="{StaticResource MonoFontFamily}"
+                                                       FontSize="14"
+                                                       FontWeight="Medium"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <Border Margin="8,0,0,0"
+                                                    Padding="6,2"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource CalloutWarningBgBrush}"
+                                                    Visibility="{Binding HasPreservedMigratedDatabase, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="恢复保护"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource StatusAmberBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding CreatedAtText}"
+                                                   FontFamily="{StaticResource MonoFontFamily}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource TextTertiaryBrush}" />
+                                        <TextBlock Grid.Column="2"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding SizeText}"
+                                                   FontFamily="{StaticResource MonoFontFamily}"
+                                                   Style="{StaticResource RowValueStyle}" />
+                                    </Grid>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                        <Setter TargetName="TopDivider" Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

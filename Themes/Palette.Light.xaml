@@ -1,0 +1,120 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Apple Sequoia Light Palette -->
+    <Color x:Key="CanvasBackgroundColor">#F5F5F7</Color>
+    <Color x:Key="SidebarBackgroundColor">#ECECF0</Color>
+    <Color x:Key="CardBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="CardSubtleBackgroundColor">#F9F9FB</Color>
+    <Color x:Key="CardBorderColor">#E3E3E8</Color>
+    <Color x:Key="SidebarBorderColor">#DCDCE2</Color>
+    <Color x:Key="DividerColor">#ECECF0</Color>
+
+    <Color x:Key="TextPrimaryColor">#1D1D1F</Color>
+    <Color x:Key="TextSecondaryColor">#6E6E73</Color>
+    <Color x:Key="TextTertiaryColor">#8E8E93</Color>
+
+    <Color x:Key="AccentColor">#007AFF</Color>
+    <Color x:Key="AccentHoverColor">#006AE0</Color>
+    <Color x:Key="AccentPressedColor">#0059BF</Color>
+    <Color x:Key="AccentSubtleColor">#16007AFF</Color>
+
+    <Color x:Key="SecondaryButtonColor">#E8E8ED</Color>
+    <Color x:Key="SecondaryButtonHoverColor">#DFDFE6</Color>
+    <Color x:Key="SecondaryButtonPressedColor">#D2D2DC</Color>
+
+    <Color x:Key="DangerSubtleColor">#14FF3B30</Color>
+    <Color x:Key="DangerSubtleHoverColor">#24FF3B30</Color>
+    <Color x:Key="DangerSubtlePressedColor">#33FF3B30</Color>
+    <Color x:Key="DangerTextColor">#D70015</Color>
+
+    <Color x:Key="SidebarItemHoverColor">#0C000000</Color>
+    <Color x:Key="SidebarItemSelectedColor">#FFFFFF</Color>
+    <Color x:Key="SidebarItemSelectedBorderColor">#DFDFE6</Color>
+
+    <Color x:Key="SegmentedTrackColor">#E4E4EA</Color>
+    <Color x:Key="SegmentedThumbColor">#FFFFFF</Color>
+    <Color x:Key="SegmentedThumbBorderColor">#D8D8E0</Color>
+
+    <Color x:Key="InputBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="InputBorderColor">#D5D5DC</Color>
+    <Color x:Key="InputHoverBorderColor">#B8B8C2</Color>
+
+    <Color x:Key="SwitchOffTrackColor">#D6D6DC</Color>
+    <Color x:Key="ProgressTrackColor">#E5E5EA</Color>
+    <Color x:Key="ScrollThumbColor">#32000000</Color>
+    <Color x:Key="ScrollThumbHoverColor">#52000000</Color>
+
+    <Color x:Key="CaptionHoverColor">#0E000000</Color>
+    <Color x:Key="CaptionPressedColor">#18000000</Color>
+
+    <Color x:Key="StatusGreenColor">#28CD41</Color>
+    <Color x:Key="StatusGreenHaloColor">#2828CD41</Color>
+    <Color x:Key="StatusAmberColor">#FF9500</Color>
+    <Color x:Key="StatusRedColor">#FF3B30</Color>
+    <Color x:Key="StatusGrayColor">#8E8E93</Color>
+
+    <Color x:Key="CalloutErrorBgColor">#FFF4F3</Color>
+    <Color x:Key="CalloutErrorBorderColor">#FFD6D3</Color>
+    <Color x:Key="CalloutWarningBgColor">#FFF9EE</Color>
+    <Color x:Key="CalloutWarningBorderColor">#FFE3B5</Color>
+    <Color x:Key="ScrimColor">#44000000</Color>
+
+    <SolidColorBrush x:Key="CanvasBackgroundBrush" Color="{StaticResource CanvasBackgroundColor}" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackgroundColor}" />
+    <SolidColorBrush x:Key="CardSubtleBackgroundBrush" Color="{StaticResource CardSubtleBackgroundColor}" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorderColor}" />
+    <SolidColorBrush x:Key="SidebarBorderBrush" Color="{StaticResource SidebarBorderColor}" />
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="{StaticResource TextTertiaryColor}" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource AccentPressedColor}" />
+    <SolidColorBrush x:Key="AccentSubtleBrush" Color="{StaticResource AccentSubtleColor}" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="SecondaryButtonBrush" Color="{StaticResource SecondaryButtonColor}" />
+    <SolidColorBrush x:Key="SecondaryButtonHoverBrush" Color="{StaticResource SecondaryButtonHoverColor}" />
+    <SolidColorBrush x:Key="SecondaryButtonPressedBrush" Color="{StaticResource SecondaryButtonPressedColor}" />
+
+    <SolidColorBrush x:Key="DangerSubtleBrush" Color="{StaticResource DangerSubtleColor}" />
+    <SolidColorBrush x:Key="DangerSubtleHoverBrush" Color="{StaticResource DangerSubtleHoverColor}" />
+    <SolidColorBrush x:Key="DangerSubtlePressedBrush" Color="{StaticResource DangerSubtlePressedColor}" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="{StaticResource DangerTextColor}" />
+
+    <SolidColorBrush x:Key="SidebarItemHoverBrush" Color="{StaticResource SidebarItemHoverColor}" />
+    <SolidColorBrush x:Key="SidebarItemSelectedBrush" Color="{StaticResource SidebarItemSelectedColor}" />
+    <SolidColorBrush x:Key="SidebarItemSelectedBorderBrush" Color="{StaticResource SidebarItemSelectedBorderColor}" />
+
+    <SolidColorBrush x:Key="SegmentedTrackBrush" Color="{StaticResource SegmentedTrackColor}" />
+    <SolidColorBrush x:Key="SegmentedThumbBrush" Color="{StaticResource SegmentedThumbColor}" />
+    <SolidColorBrush x:Key="SegmentedThumbBorderBrush" Color="{StaticResource SegmentedThumbBorderColor}" />
+
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="{StaticResource InputBorderColor}" />
+    <SolidColorBrush x:Key="InputHoverBorderBrush" Color="{StaticResource InputHoverBorderColor}" />
+
+    <SolidColorBrush x:Key="SwitchOffTrackBrush" Color="{StaticResource SwitchOffTrackColor}" />
+    <SolidColorBrush x:Key="ProgressTrackBrush" Color="{StaticResource ProgressTrackColor}" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}" />
+
+    <SolidColorBrush x:Key="CaptionHoverBrush" Color="{StaticResource CaptionHoverColor}" />
+    <SolidColorBrush x:Key="CaptionPressedBrush" Color="{StaticResource CaptionPressedColor}" />
+
+    <SolidColorBrush x:Key="StatusGreenBrush" Color="{StaticResource StatusGreenColor}" />
+    <SolidColorBrush x:Key="StatusGreenHaloBrush" Color="{StaticResource StatusGreenHaloColor}" />
+    <SolidColorBrush x:Key="StatusAmberBrush" Color="{StaticResource StatusAmberColor}" />
+    <SolidColorBrush x:Key="StatusRedBrush" Color="{StaticResource StatusRedColor}" />
+    <SolidColorBrush x:Key="StatusGrayBrush" Color="{StaticResource StatusGrayColor}" />
+
+    <SolidColorBrush x:Key="CalloutErrorBgBrush" Color="{StaticResource CalloutErrorBgColor}" />
+    <SolidColorBrush x:Key="CalloutErrorBorderBrush" Color="{StaticResource CalloutErrorBorderColor}" />
+    <SolidColorBrush x:Key="CalloutWarningBgBrush" Color="{StaticResource CalloutWarningBgColor}" />
+    <SolidColorBrush x:Key="CalloutWarningBorderBrush" Color="{StaticResource CalloutWarningBorderColor}" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="{StaticResource ScrimColor}" />
+</ResourceDictionary>

@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace NewApiManager.Wpf.Infrastructure;
+namespace NewApiManager.Infrastructure;
 
 internal abstract class ObservableObject : INotifyPropertyChanged
 {

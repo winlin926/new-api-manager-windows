@@ -1,6 +1,7 @@
 using System.IO;
+using NewApiManager.Models;
 
-namespace NewApiManager.Wpf.Infrastructure;
+namespace NewApiManager.Infrastructure;
 
 internal sealed class ManagerSettings
 {
@@ -9,6 +10,11 @@ internal sealed class ManagerSettings
     public string? ProxyUrl { get; set; }
     public bool MinimizeToTray { get; set; }
     public bool GuardianEnabled { get; set; } = true;
+    public bool AutoStartService { get; set; }
+    public bool LaunchAtStartup { get; set; }
+    public bool StartMinimized { get; set; }
+    public bool EnableServiceFileLog { get; set; }
+    public ThemePreference Theme { get; set; } = ThemePreference.System;
 
     public ManagerSettings Clone() => new()
     {
@@ -16,7 +22,12 @@ internal sealed class ManagerSettings
         ServicePort = ServicePort,
         ProxyUrl = ProxyUrl,
         MinimizeToTray = MinimizeToTray,
-        GuardianEnabled = GuardianEnabled
+        GuardianEnabled = GuardianEnabled,
+        AutoStartService = AutoStartService,
+        LaunchAtStartup = LaunchAtStartup,
+        StartMinimized = StartMinimized,
+        EnableServiceFileLog = EnableServiceFileLog,
+        Theme = Theme
     };
 
     public static ManagerSettings Normalize(ManagerSettings? candidate, string defaultRoot)
@@ -51,13 +62,24 @@ internal sealed class ManagerSettings
             proxyUrl = null;
         }
 
+        var theme = candidate?.Theme ?? ThemePreference.System;
+        if (!Enum.IsDefined(theme))
+        {
+            theme = ThemePreference.System;
+        }
+
         return new ManagerSettings
         {
             NewApiRoot = root,
             ServicePort = port,
             ProxyUrl = proxyUrl,
             MinimizeToTray = candidate?.MinimizeToTray ?? false,
-            GuardianEnabled = candidate?.GuardianEnabled ?? true
+            GuardianEnabled = candidate?.GuardianEnabled ?? true,
+            AutoStartService = candidate?.AutoStartService ?? false,
+            LaunchAtStartup = candidate?.LaunchAtStartup ?? false,
+            StartMinimized = candidate?.StartMinimized ?? false,
+            EnableServiceFileLog = candidate?.EnableServiceFileLog ?? false,
+            Theme = theme
         };
     }
 }

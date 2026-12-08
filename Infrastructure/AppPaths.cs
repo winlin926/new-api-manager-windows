@@ -1,7 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 
-namespace NewApiManager.Wpf.Infrastructure;
+namespace NewApiManager.Infrastructure;
 
 internal static class AppPaths
 {

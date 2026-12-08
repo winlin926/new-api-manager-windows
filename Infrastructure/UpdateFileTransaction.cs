@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace NewApiManager.Wpf.Infrastructure;
+namespace NewApiManager.Infrastructure;
 
 internal sealed record DatabaseBackupFile(string BackupPath, string OriginalFileName);
 
